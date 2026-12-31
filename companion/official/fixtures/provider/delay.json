@@ -1,0 +1,9 @@
+{
+  "description": "Connects, then takes 6 s before the answer, long enough to press again while waiting",
+  "connect": { "afterMs": 120 },
+  "events": [
+    { "afterMs": 30, "type": "session.created" },
+    { "afterMs": 6000, "type": "response.output_audio", "audio": "answer" },
+    { "afterMs": 20, "type": "response.done" }
+  ]
+}

@@ -1,0 +1,20 @@
+Boopler
+Copyright 2026 The Boopler authors
+
+The Apache License, Version 2.0 does not include permission to use the name
+"Boopler" or the Boopler logo and icon files (boopler/window/icon.*,
+boopler/app/actions/public/icon.svg, phone/icon/*), except as required for
+reasonable and customary use in describing the origin of the Work and
+reproducing the content of this NOTICE file.
+
+Third-party components bundled or referenced by this repository include:
+- RemixCN UI primitives and Lucide icons (MIT / ISC), see boopler/app/ui/public/lib/remixcn/
+- Inter font (SIL Open Font License 1.1), see boopler/app/actions/public/fonts/LICENSE-inter.txt
+- Google "G" sign-in mark (boopler/app/actions/public/google.avif): Google's brand asset,
+  included solely for the Sign in with Google button under Google's Branding Guidelines;
+  not licensed under Apache-2.0
+- pokka-core (Apache-2.0) and permissive Rust crates in shared/computer-voice/program/
+- Packaged executables compiled with Bun (MIT) statically link WebKit JavaScriptCore
+  (LGPL-2.1-or-later); see boopler/scripts/LGPL-2.1.txt and boopler/scripts/licenses.ts
+
+See THIRD_PARTY_NOTICES.md for the full list of attributions.

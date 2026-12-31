@@ -1,0 +1,10 @@
+{
+  "description": "Ignores a cancel: the answer still arrives 4 s after connecting, after the button pressed again",
+  "connect": { "afterMs": 120 },
+  "events": [
+    { "afterMs": 30, "type": "session.created" },
+    { "afterMs": 4000, "type": "response.output_audio", "audio": "answer" },
+    { "afterMs": 20, "type": "response.done" }
+  ],
+  "ignoresCancel": true
+}

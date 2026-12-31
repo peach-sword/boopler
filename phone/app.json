@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "Boopler",
+    "slug": "boopler",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "icon": "./icon/light.png",
+    "ios": {
+      "icon": { "light": "./icon/light.png", "dark": "./icon/dark.png" },
+      "bundleIdentifier": "dev.boopler.phone",
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSAccessorySetupKitSupports": ["Bluetooth"],
+        "NSAccessorySetupBluetoothServices": ["27260000-3A3A-4710-BCCA-0040E30D75E6"],
+        "CFBundleDevelopmentRegion": "en",
+        "CFBundleLocalizations": ["en", "de"]
+      }
+    },
+    "plugins": [
+      ["expo-build-properties", { "ios": { "deploymentTarget": "18.0" } }],
+      ["expo-secure-store", { "faceIDPermission": false }]
+    ]
+  }
+}

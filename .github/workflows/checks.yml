@@ -1,0 +1,70 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: "Checks"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+        with:
+          install: true
+          cache: true
+
+      - name: Secret scan
+        run: mise exec -- gitleaks git --redact --no-banner
+
+      - name: Install dependencies
+        run: mise exec -- bun install --frozen-lockfile
+
+      - name: Leak and policy checks
+        run: |
+          mise exec -- bun run check:leaks
+          mise exec -- bun run check:leaks:history
+
+      - name: Typecheck
+        run: mise exec -- bun run typecheck
+
+      - name: Lint
+        run: mise exec -- bun run lint
+
+      - name: Format check
+        run: mise exec -- bun run format:check
+
+      - name: Provision Bubblewrap for Linux sandbox checks
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bubblewrap apparmor-profiles apparmor-utils
+          if [ -f /usr/share/apparmor/extra-profiles/bwrap-userns-restrict ]; then
+            sudo install -m 0644 /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/bwrap-userns-restrict
+            sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
+          fi
+          if ! bwrap --ro-bind / / --unshare-user --unshare-pid --unshare-net -- true 2>/dev/null; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+          bwrap --ro-bind / / --unshare-user --unshare-pid --unshare-net -- true
+
+      - name: Offline self-checks
+        run: mise exec -- bun run checks:offline
+
+      - name: Build desktop runtime and phone web bundle
+        run: |
+          mise exec -- bun run build
+          mise exec -- bun run build:phone-page

@@ -1,0 +1,34 @@
+{
+  "name": "@peach-sword/boopler",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#remixcn/ui/*": "./app/ui/public/components/ui/*",
+    "#remixcn/lib/*": "./app/ui/public/lib/*",
+    "#remixcn/components/*": "./app/ui/public/components/*"
+  },
+  "scripts": {
+    "start": "NODE_ENV=production bun main.ts",
+    "build": "(test -d ../devices && (cd ../devices && bun install --frozen-lockfile) || true) && NODE_ENV=production bun build.ts",
+    "package": "bun scripts/package.ts",
+    "package-for-linux": "bun run package && bun scripts/linux-packages.ts",
+    "install-here": "bun scripts/install.ts",
+    "dev": "NODE_ENV=development bun --watch main.ts",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@peculiar/x509": "3.1.0",
+    "reflect-metadata": "0.2.2",
+    "remix": "3.5.0"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "@types/bun": "1.5.0",
+    "electron": "45.7.0",
+    "typescript": "7.0.2"
+  },
+  "trustedDependencies": [
+    "electron"
+  ]
+}

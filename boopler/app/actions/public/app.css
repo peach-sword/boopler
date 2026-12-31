@@ -1,0 +1,123 @@
+/*
+ * What counts for the whole page: the font, a small reset, and our look for the tokens of RemixCN (`app/ui/public/lib/theme.css`, which comes
+ * first). Everything else styles itself with `css()`, where it is.
+ */
+
+/*
+ * Inter, under a name of its own. Some browser extensions, such as Migaku, add fonts named "Inter" to every page, and browsers may
+ * then use theirs.
+ */
+@font-face {
+  font-family: "Boopler Inter";
+  src: url("./fonts/inter.woff2") format("woff2");
+  font-weight: 300 800;
+  font-display: block;
+}
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+  }
+  body {
+    overflow: hidden;
+  }
+  :is(h1, h2, p, ul, ol, dl, dd, fieldset, legend) {
+    margin: 0;
+    padding: 0;
+  }
+  :is(ul, ol) {
+    list-style-type: "";
+  }
+  fieldset {
+    min-width: 0;
+    border: 0;
+  }
+  a {
+    color: inherit;
+  }
+  button {
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@layer app {
+  /*
+   * The look of the window that our landing page showed until 28 December 2026 (its `software.css`, in the tag `boopler-long-page`): matte
+   * and round like him, and a thin ring for whatever is on. Everything is measured in `em`, so it grows a bit with the window.
+   */
+  :root {
+    /* The sheet with everything on it. */
+    --background: light-dark(#fdfcfa, #100f0e);
+    --foreground: light-dark(#0d0c0b, #efeeea);
+    /* Black, and white in dark mode, as all our buttons. */
+    --primary: var(--foreground);
+    --primary-foreground: light-dark(#fff, #0d0c0b);
+    /* Quieter than the text, but not as quiet as a hint. */
+    --secondary: light-dark(#fbfaf8, #262421);
+    --secondary-foreground: light-dark(#454340, #b3b1ab);
+    --muted: light-dark(#f3f1ec, #171614);
+    --muted-foreground: light-dark(#6b6862, #8d8a84);
+    /* A small plate that lies on the sheet, such as the choice that counts. */
+    --accent: light-dark(#fbfaf8, #262421);
+    --accent-foreground: var(--foreground);
+    --popover: var(--accent);
+    --popover-foreground: var(--foreground);
+    --destructive: light-dark(#b3401c, #ff9d7a);
+    --border: light-dark(#e2dfd7, #2b2927);
+    --input: light-dark(#dedbd3, #34322e);
+    --ring: light-dark(#0b6b4b, #34c492);
+    --sidebar: var(--muted);
+    --sidebar-foreground: var(--secondary-foreground);
+    --sidebar-accent: var(--accent);
+    --sidebar-accent-foreground: var(--foreground);
+
+    /* The light in his ring, see `brand/README.md`. Peach is only there for a moment; red only blinks on low battery. */
+    --connecting: #ff7d52;
+    --listening: #129c6e;
+    --low-battery: #e0301e;
+    /* His cap, and the thin line around it. */
+    --cap: light-dark(#fdfcfa, #1d1c1a);
+    --cap-edge: inset 0 0 0 0.02em light-dark(rgb(0 0 0 / 0.12), rgb(255 255 255 / 0.08));
+
+    /* A plate has a light edge at its top and a soft shadow. The higher it lies, the longer the shadow is. */
+    --edge: light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.11));
+    --under: light-dark(rgb(70 58 40 / 0.2), rgb(0 0 0 / 0.6));
+    --shadow-xs: inset 0 1px 0 var(--edge), 0 1px 2px var(--under);
+    --shadow-sm: var(--shadow-xs), 0 0.6em 1.2em -0.6em var(--under);
+    --shadow-md: var(--shadow-xs), 0 1em 2em -1em var(--under);
+
+    --font-sans: "Boopler Inter", system-ui, sans-serif;
+    font-size: clamp(14px, min(100vw / 78, 100vh / 45), 19px);
+    letter-spacing: -0.015em;
+    line-height: 1.3;
+    -webkit-font-smoothing: antialiased;
+    background-color: var(--sidebar);
+  }
+
+  /* See `narrow` in `looks.ts`. */
+  @media (max-width: 56rem) {
+    :root {
+      font-size: 16px;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :root {
+      --duration-fast: 160ms;
+      --ease-out: ease;
+    }
+  }
+
+  /* For people who ask their computer for it. Everything else has enough already. */
+  @media (prefers-contrast: more) {
+    :root {
+      --border: light-dark(#85817a, #827e77);
+      --input: light-dark(#85817a, #827e77);
+    }
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "name": "@peach-sword/boopler-core",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    "./shared/*": "./shared/*",
+    "./companion/official/*": "./companion/official/*",
+    "./boop/*": "./boop/*",
+    "./boopler/phone/*": "./boopler/phone/*"
+  },
+  "scripts": {
+    "companion:official": "bun companion/official/main.ts",
+    "folder-helper": "bun shared/native/build-folder-helper.ts",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check .",
+    "lint": "oxlint --deny-warnings",
+    "check:leaks": "bun scripts/check-leaks.ts",
+    "check:leaks:history": "bun scripts/check-leaks.ts --history",
+    "typecheck": "bun run typecheck:shared && bun run typecheck:boopler",
+    "typecheck:shared": "tsc -p .",
+    "typecheck:boopler": "cd boopler && bun install --frozen-lockfile && bun run typecheck",
+    "build": "cd boopler && bun install --frozen-lockfile && bun run build",
+    "build:phone-page": "cd phone && bun install --frozen-lockfile && bun run page",
+    "package": "cd boopler && bun install --frozen-lockfile && bun run package",
+    "calendar-check": "bun shared/calendar-check.ts",
+    "calendar-bound-check": "bun shared/calendar-bound-check.ts",
+    "google-calendar-check": "bun shared/google-calendar-check.ts",
+    "desktop-tools-check": "bun run folder-helper && bun shared/desktop-tools-check.ts",
+    "tool-hub-check": "bun run folder-helper && bun shared/tool-hub-check.ts",
+    "mcp-transport-check": "bun shared/mcp-transport-check.ts",
+    "usage-check": "bun shared/usage-check.ts",
+    "memory-check": "bun shared/memory/check.ts",
+    "mcp-import-check": "bun shared/mcp-import-check.ts",
+    "official-streaming-check": "bun run folder-helper && bun companion/official/streaming-check.ts",
+    "conversation-check": "bun shared/v3-check.ts",
+    "computer-voice-check": "bun shared/computer-voice/check.ts",
+    "connector-check": "bun shared/connector-check.ts",
+    "text-ais-check": "bun shared/text-ais/check.ts",
+    "connections-check": "bun shared/connections/check.ts",
+    "models-check": "bun shared/models/check.ts",
+    "updates-check": "bun shared/updates/check.ts",
+    "alone-check": "bun shared/alone/check.ts",
+    "handover-check": "bun shared/alone/handover-check.ts",
+    "checks:offline": "bun run conversation-check && bun run usage-check && bun run memory-check && bun run calendar-check && bun run calendar-bound-check && bun run google-calendar-check && bun run desktop-tools-check && bun run tool-hub-check && bun run mcp-transport-check && bun run mcp-import-check && bun run connector-check && bun run official-streaming-check && bun run computer-voice-check && bun run text-ais-check && bun run models-check && bun run updates-check && bun run alone-check && bun run handover-check && bun run connections-check"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
+    "@modelcontextprotocol/client": "2.6.0",
+    "zxing-wasm": "3.1.9"
+  },
+  "devDependencies": {
+    "@types/bun": "1.5.0",
+    "oxfmt": "0.78.0",
+    "oxlint": "1.93.0",
+    "typescript": "7.0.2"
+  },
+  "packageManager": "bun@1.5.0"
+}

@@ -1,0 +1,5 @@
+{
+  "description": "The provider can't be reached: the connection fails after 300 ms",
+  "connect": { "afterMs": 300, "refuse": "unavailable" },
+  "events": []
+}

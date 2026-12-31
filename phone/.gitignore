@@ -1,0 +1,8 @@
+node_modules/
+.expo/
+dist/
+/android/
+/ios/
+# `bun run page` makes it from software/boopler/phone.
+/assets/page.html
+*.tsbuildinfo

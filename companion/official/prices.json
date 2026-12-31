@@ -1,0 +1,77 @@
+{
+  "version": "openai-2026-12-23",
+  "entries": [
+    {
+      "provider": "openai-realtime",
+      "model": "gpt-realtime-2.1-mini",
+      "effectiveFrom": "2026-12-18T00:00:00Z",
+      "currency": "USD",
+      "unit": "per-million-tokens",
+      "rates": {
+        "inputText": "0.6",
+        "cachedInputText": "0.06",
+        "inputAudio": "10",
+        "cachedInputAudio": "0.3",
+        "inputImage": "0.8",
+        "cachedInputImage": "0.08",
+        "outputText": "2.4",
+        "outputAudio": "20"
+      }
+    },
+    {
+      "provider": "openai-realtime",
+      "model": "gpt-4o-mini-transcribe",
+      "effectiveFrom": "2026-12-21T00:00:00Z",
+      "currency": "USD",
+      "unit": "per-million-tokens",
+      "rates": {
+        "inputText": "1.25",
+        "inputAudio": "3",
+        "outputText": "5"
+      }
+    },
+    {
+      "provider": "openai-realtime",
+      "model": "gpt-transcribe",
+      "effectiveFrom": "2026-12-21T00:00:00Z",
+      "currency": "USD",
+      "unit": "per-minute",
+      "rates": {
+        "inputAudio": "0.0045"
+      }
+    },
+    {
+      "provider": "openai-live",
+      "model": "gpt-live-1.2",
+      "effectiveFrom": "2026-12-22T00:00:00Z",
+      "currency": "USD",
+      "unit": "per-session-minute",
+      "minimumSeconds": 15,
+      "rates": {
+        "activeAudio": "0.05"
+      }
+    },
+    {
+      "provider": "openai-live",
+      "model": "gpt-6-luna",
+      "effectiveFrom": "2026-12-23T00:00:00Z",
+      "currency": "USD",
+      "unit": "per-million-tokens",
+      "rates": {
+        "inputText": "0.1",
+        "cachedInputText": "0.01",
+        "outputText": "0.5"
+      }
+    },
+    {
+      "provider": "openai-live",
+      "model": "web-search",
+      "effectiveFrom": "2026-12-23T00:00:00Z",
+      "currency": "USD",
+      "unit": "per-call",
+      "rates": {
+        "call": "0.01"
+      }
+    }
+  ]
+}

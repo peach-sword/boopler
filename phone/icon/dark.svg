@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- The black one in the evening, for an iPhone with dark icons. -->
+  <defs>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1d1c1b" />
+      <stop offset="1" stop-color="#34322f" />
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop offset="0.62" stop-color="#1fc48c" stop-opacity="0.9" />
+      <stop offset="0.7" stop-color="#1fc48c" stop-opacity="0.45" />
+      <stop offset="0.84" stop-color="#1fc48c" stop-opacity="0.14" />
+      <stop offset="1" stop-color="#1fc48c" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="cap" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#262524" />
+      <stop offset="1" stop-color="#151413" />
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#wall)" />
+  <circle cx="512" cy="512" r="546" fill="url(#glow)" />
+  <circle cx="512" cy="512" r="352" fill="#3fd0a0" />
+  <circle cx="512" cy="512" r="298" fill="url(#cap)" />
+  <circle cx="512" cy="512" r="297" fill="none" stroke="#000" stroke-opacity="0.35" stroke-width="4" />
+</svg>

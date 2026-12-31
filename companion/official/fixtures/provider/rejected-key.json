@@ -1,0 +1,5 @@
+{
+  "description": "The provider refuses the adult's project key when the connection opens",
+  "connect": { "afterMs": 150, "refuse": "key-rejected" },
+  "events": []
+}

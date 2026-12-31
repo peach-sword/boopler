@@ -1,0 +1,15 @@
+export {
+  addDevice,
+  changeDevices,
+  checkLabel,
+  checkProfileDir,
+  credentialDigest,
+  matchDevice,
+  newCredential,
+  profilePaths,
+  readDevices,
+  removeDevice,
+  type Device,
+  type DeviceList,
+  type ProfilePaths,
+} from "../../shared/pairing.ts";

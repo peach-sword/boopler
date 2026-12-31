@@ -1,0 +1,27 @@
+{
+  "name": "boopler-phone",
+  "private": true,
+  "main": "index.ts",
+  "scripts": {
+    "page": "bun ../boopler/phone/build.ts --out assets/page.html",
+    "start": "bun run page && expo start",
+    "ios": "bun run page && expo run:ios",
+    "typecheck": "tsc --noEmit",
+    "bundle": "bun run page && expo export --platform ios --output-dir \"${BUNDLE_DIR:?set BUNDLE_DIR to a folder outside the repository}\""
+  },
+  "dependencies": {
+    "expo": "58.1.1",
+    "expo-asset": "58.0.21",
+    "expo-build-properties": "58.0.12",
+    "expo-clipboard": "58.0.4",
+    "expo-keep-awake": "58.0.4",
+    "expo-secure-store": "58.0.3",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-webview": "14.0.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "typescript": "6.0.3"
+  }
+}

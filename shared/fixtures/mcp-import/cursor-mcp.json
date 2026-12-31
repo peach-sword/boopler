@@ -1,0 +1,31 @@
+{
+  "mcpServers": {
+    "search": {
+      "type": "stdio",
+      "command": "search-fixture-server",
+      "args": ["--root", "${workspaceFolder}"],
+      "envFile": "${workspaceFolder}/.env"
+    },
+    "issues": {
+      "url": "https://issues.example.com/mcp",
+      "headers": { "Authorization": "Bearer ${env:FIXTURE_ISSUES_TOKEN}" }
+    },
+    "design": {
+      "url": "https://design.example.com/mcp",
+      "auth": {
+        "CLIENT_ID": "fixture-client",
+        "CLIENT_SECRET": "BUTLER-DUMMY-SECRET-cursor-oauth",
+        "scopes": ["read"]
+      }
+    },
+    "stream": { "type": "sse", "url": "https://stream.example.com/sse" },
+    "leaky": { "url": "https://ada:BUTLER-DUMMY-SECRET-cursor-userinfo@leaky.example.com/mcp" },
+    "templated": { "url": "https://${env:FIXTURE_HOST}/mcp" },
+    "clock": { "command": "clock-fixture-server" },
+    "clock": {
+      "command": "clock-fixture-server",
+      "args": ["BUTLER-DUMMY-SECRET-cursor-duplicate"]
+    },
+    "twice": { "command": "twice-fixture-server", "command": "BUTLER-DUMMY-SECRET-cursor-field" }
+  }
+}

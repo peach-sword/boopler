@@ -1,0 +1,9 @@
+{
+  "description": "Connects, answers with the canned WAV after 700 ms, then ends the response",
+  "connect": { "afterMs": 120 },
+  "events": [
+    { "afterMs": 30, "type": "session.created" },
+    { "afterMs": 700, "type": "response.output_audio", "audio": "answer" },
+    { "afterMs": 20, "type": "response.done" }
+  ]
+}

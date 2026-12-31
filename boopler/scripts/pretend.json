@@ -1,0 +1,53 @@
+{
+  "conversations": [
+    [
+      { "atMs": 900, "hear": "How long do I boil" },
+      { "atMs": 1500, "hear": " an egg?" },
+      { "atMs": 2700, "say": "Seven minutes for a soft one, ten for a hard one." },
+      { "atMs": 6900, "hear": "And from the fridge?" },
+      { "atMs": 8200, "say": "One minute more." }
+    ],
+    [
+      { "atMs": 900, "hear": "Do I need an umbrella" },
+      { "atMs": 1500, "hear": " this afternoon?" },
+      {
+        "atMs": 2300,
+        "turn": {
+          "id": "umbrella",
+          "ms": 900,
+          "calls": [{ "tool": "web_search", "args": { "query": "Weather this afternoon" } }],
+          "say": "Better a warm hat. It's going to snow a little."
+        }
+      },
+      { "atMs": 7000, "hear": "Thanks!" },
+      { "atMs": 8000, "say": "You're welcome." }
+    ],
+    [
+      { "atMs": 900, "hear": "How do you say" },
+      { "atMs": 1500, "hear": " butterfly in Italian?" },
+      { "atMs": 2700, "say": "Farfalla. Like the pasta." }
+    ],
+    [
+      { "atMs": 900, "hear": "What time is it" },
+      { "atMs": 1500, "hear": " in New York?" },
+      {
+        "atMs": 2300,
+        "turn": {
+          "id": "clock",
+          "ms": 600,
+          "calls": [{ "tool": "desktop_clock" }],
+          "say": "Six hours earlier than here."
+        }
+      }
+    ],
+    [
+      { "atMs": 900, "hear": "Tell me a joke." },
+      { "atMs": 2700, "say": "Why did the scarecrow win a prize? He was outstanding in his field." }
+    ],
+    [
+      { "atMs": 900, "hear": "What rhymes with" },
+      { "atMs": 1500, "hear": " kitchen?" },
+      { "atMs": 2700, "say": "Itching. And, on a good day, twitching." }
+    ]
+  ]
+}

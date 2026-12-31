@@ -1,0 +1,8 @@
+{
+  "description": "Connects, then the connection drops 500 ms later, before any answer",
+  "connect": { "afterMs": 120 },
+  "events": [
+    { "afterMs": 30, "type": "session.created" },
+    { "afterMs": 500, "type": "close" }
+  ]
+}

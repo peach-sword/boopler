@@ -1,0 +1,17 @@
+{
+  "globalShortcut": "",
+  "mcpServers": {
+    "filesystem": {
+      "command": "filesystem-fixture-server",
+      "args": ["/home/ada/Documents"]
+    },
+    "weather": {
+      "command": "weather-fixture-server",
+      "env": { "WEATHER_API_KEY": "BUTLER-DUMMY-SECRET-claude-env" }
+    },
+    "remote": { "url": "https://remote.example.com/mcp" },
+    "broken": { "command": ["broken-fixture-server", "BUTLER-DUMMY-SECRET-claude-malformed"] },
+    "extra": { "command": "extra-fixture-server", "disabled": true },
+    "empty": {}
+  }
+}

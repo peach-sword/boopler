@@ -1,0 +1,17 @@
+[package]
+name = "boopler-speech"
+version = "1.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+base64 = "0.22"
+# Version 1.1.0. It isn't on crates.io.
+pokka-core = { git = "https://github.com/bgub/pokka", rev = "f809e995c78f2793d782d04bb990fac492c8c2ec" }
+realfft = "3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tract-onnx = "0.23.12"
+
+[profile.release]
+strip = true

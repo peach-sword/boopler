@@ -1,0 +1,17 @@
+{
+  "voice": {
+    "name": "en-us+m3",
+    "rate": 175,
+    "pitch": 35,
+    "espeak": "eSpeak NG text-to-speech: 1.52.0"
+  },
+  "answers": [
+    {
+      "id": "answer",
+      "file": "answer.wav",
+      "text": "This is your desktop companion. I heard your question.",
+      "durationMs": 3375,
+      "sha256": "9ffc5896e9517262c456d8065af3920b4ec4b7712b0d7c6106a3e679b4e4f448"
+    }
+  ]
+}

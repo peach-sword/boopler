@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "ignorePatterns": [
+    "LICENSE",
+    "NOTICE",
+    "boopler/scripts/LGPL-2.1.txt",
+    "**/build/**",
+    "**/out/**",
+    "**/target/**",
+    "phone/assets/**"
+  ]
+}

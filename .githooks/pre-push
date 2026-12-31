@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Block pushes if any secret or privacy/policy leak is detected in outgoing commits or working tree.
+run_gitleaks() {
+  if command -v mise >/dev/null 2>&1; then
+    mise exec -- gitleaks "$@"
+  elif command -v gitleaks >/dev/null 2>&1; then
+    gitleaks "$@"
+  else
+    echo "error: pre-push hook requires mise (or gitleaks + bun) on PATH." >&2
+    exit 1
+  fi
+}
+
+run_bun() {
+  if command -v mise >/dev/null 2>&1; then
+    mise exec -- bun "$@"
+  elif command -v bun >/dev/null 2>&1; then
+    bun "$@"
+  else
+    echo "error: pre-push hook requires mise (or gitleaks + bun) on PATH." >&2
+    exit 1
+  fi
+}
+
+zero="0000000000000000000000000000000000000000"
+scanned_any=0
+
+if [ ! -t 0 ]; then
+  while read -r _local_ref local_sha _remote_ref remote_sha; do
+    [ -z "${local_sha:-}" ] && continue
+    [ "$local_sha" = "$zero" ] && continue
+    scanned_any=1
+    if [ "$remote_sha" = "$zero" ]; then
+      run_bun scripts/check-leaks.ts --range "$local_sha"
+    else
+      run_bun scripts/check-leaks.ts --range "${remote_sha}..${local_sha}"
+    fi
+  done
+fi
+
+if [ "$scanned_any" -eq 0 ]; then
+  run_bun scripts/check-leaks.ts --history
+fi
+
+run_gitleaks git --redact --no-banner
+run_bun run check:leaks

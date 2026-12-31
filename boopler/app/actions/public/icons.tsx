@@ -1,0 +1,80 @@
+import { Fragment, type Handle, type RemixNode } from "remix/component";
+
+import { Icon } from "#remixcn/lib/icons.tsx";
+import type { views } from "../../state.ts";
+
+/** Our own icons, on RemixCN's grid of 24 by 24. */
+const icon = (shape: RemixNode) => () => () => <Icon>{shape}</Icon>;
+
+export const PlusIcon = icon(<path d="M12 5v14M5 12h14" />);
+export const PencilIcon = icon(
+  <path d="M4 20l1-4.2L16.2 4.6a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L8.2 19 4 20zM14.5 6.5l3 3" />,
+);
+export const PictureIcon = icon(
+  <path d="M5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-13A1.5 1.5 0 0 1 5.5 4zM4 16l4.5-4.5 4 4M11.5 14.5l3-3L20 17M9 8.5h.01" />,
+);
+export const MoreIcon = icon(<path d="M7 10l5 5 5-5" />);
+
+/** Battery outline with proportional fill, or a bolt while charging. */
+export function BatteryIcon(
+  handle: Handle<{ percent?: number | undefined; isCharging?: boolean | undefined }>,
+) {
+  return () => {
+    let { isCharging, percent } = handle.props;
+    let clamped = percent === undefined ? undefined : Math.max(0, Math.min(100, percent));
+    let fillWidth =
+      clamped !== undefined && clamped > 0
+        ? Math.max(1.5, (clamped / 100) * 11).toFixed(1)
+        : undefined;
+    return (
+      <Icon>
+        {isCharging ? (
+          <Fragment>
+            <path d="M15 7h1a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-2" />
+            <path d="M6 7H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h1" />
+            <path d="m11 7-3 5h4l-3 5" />
+            <path d="M21 10v4" />
+          </Fragment>
+        ) : (
+          <Fragment>
+            <rect x="2" y="7" width="16" height="10" rx="2" />
+            <path d="M21 10v4" />
+            {fillWidth && (
+              <rect
+                x="4.5"
+                y="9.5"
+                width={fillWidth}
+                height="5"
+                rx="0.8"
+                fill="currentColor"
+                stroke="none"
+              />
+            )}
+          </Fragment>
+        )}
+      </Icon>
+    );
+  };
+}
+
+/** One for each part of the window. */
+export const viewIcons: Record<(typeof views)[number], ReturnType<typeof icon>> = {
+  said: icon(<path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" />),
+  connections: icon(
+    <path d="M12 21v-4M9 8V3M15 8V3M18 8v4.5a4.5 4.5 0 0 1-4.5 4.5h-3A4.5 4.5 0 0 1 6 12.5V8z" />,
+  ),
+  "runs-on": icon(
+    <Fragment>
+      <rect x="3" y="4" width="18" height="7" rx="2" />
+      <rect x="3" y="13" width="18" height="7" rx="2" />
+      <path d="M7 7.5h.01M7 16.5h.01" />
+    </Fragment>,
+  ),
+  settings: icon(
+    <Fragment>
+      <path d="M3 7h9M18 7h3M3 17h3M12 17h9" />
+      <circle cx="15" cy="7" r="3" />
+      <circle cx="9" cy="17" r="3" />
+    </Fragment>,
+  ),
+};

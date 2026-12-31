@@ -1,0 +1,38 @@
+// RemixCN Label: https://remixcn.com/
+// Copyright (c) 2026 Jan Hesters. MIT License.
+// Adapted from shadcn/ui (MIT, Copyright (c) 2023 shadcn).
+// License texts: https://github.com/janhesters/remixcn/blob/main/THIRD_PARTY_NOTICES.md
+import { attrs, css } from "remix/component";
+import type { MixInput } from "remix/component";
+
+const space = (steps: number) => `calc(var(--spacing) * ${steps})`;
+const dimmed = { opacity: 0.5, cursor: "not-allowed" };
+
+const labelRule = css({
+  display: "flex",
+  alignItems: "center",
+  gap: space(2),
+  // Ours: it has no text size of its own, so it's as large as the text around it.
+  // Lets a long word, such as an email address, break on a narrow screen.
+  overflowWrap: "anywhere",
+  userSelect: "none",
+  // A label beside a disabled control, around one, or in a disabled field or fieldset dims with it.
+  ":where(:disabled) + &": dimmed,
+  "&:has(:disabled)": dimmed,
+  ":where(fieldset:disabled) &": dimmed,
+  ':where([data-slot="field"][data-disabled="true"]) &': { opacity: 0.5, pointerEvents: "none" },
+});
+
+/**
+ * Gives the native `<label>` you render shadcn's label look and
+ * data-slot="label", such as `<label for="email" mix={label()}>Email</label>`.
+ * Point for at the control's id, or put the control inside it. A click on it
+ * focuses or toggles the control, as the browser does for every label. It
+ * dims beside, around or inside a disabled control, field or fieldset.
+ *
+ * It returns the look's rule first, so a `css()` made for your element and
+ * mixed in after it wins.
+ */
+export function label(): MixInput<HTMLElement> {
+  return [labelRule, attrs({ "data-slot": "label" })];
+}

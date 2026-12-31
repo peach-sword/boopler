@@ -1,0 +1,8 @@
+{
+  "description": "Connects, then reports that the project's usage is exhausted",
+  "connect": { "afterMs": 120 },
+  "events": [
+    { "afterMs": 30, "type": "session.created" },
+    { "afterMs": 200, "type": "error", "code": "insufficient_quota" }
+  ]
+}

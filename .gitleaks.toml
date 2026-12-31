@@ -1,0 +1,16 @@
+title = "Boopler secret scan configuration"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Documented synthetic test vectors for offline handover checks"
+paths = ['''^shared/alone/home-assistant-example\.json$''']
+rules = ["generic-api-key"]
+
+[[allowlists]]
+description = "SHA-256 of literal test string 'made-up-key' in offline handover check"
+paths = ['''^shared/alone/handover-check\.ts$''']
+regexTarget = "secret"
+regexes = ['''^1f0991ebdd753c9eafe74bc140e4e9f0be27ef196f1b36f4aec4e15944c1dcbf$''']
+rules = ["generic-api-key"]
