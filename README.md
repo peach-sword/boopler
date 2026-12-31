@@ -15,7 +15,7 @@
 | [`boop/`](boop/README.md)                             | TypeScript transport, pairing, audio framing, and ring-light primitives                                                                                                                                                                    |
 | [`protocol/`](protocol/README.md)                     | Public Boopler v3 wire protocol specification                                                                                                                                                                                              |
 
-Adding devices by their own pairing code isn't part of this repository; Home Assistant, Shelly, LG TV, Sonos, Google, macOS apps, and MCP connectors all work out of the box.
+Adding devices by their own pairing code isn't part of this repository; Home Assistant, Shelly, LG TV, Google, macOS apps, and MCP connectors are included. Sonos is also supported through Sonos's Early Access MCP service, which Sonos may change or end at any time without notice (see [`shared/connections/SONOS.md`](shared/connections/SONOS.md)).
 
 ## Requirements
 
