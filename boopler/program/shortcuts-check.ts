@@ -9,8 +9,10 @@ import { hostClock } from "../../shared/clock.ts";
 import { addDevice, changeDevices, checkProfileDir, newCredential } from "../../shared/pairing.ts";
 import { createPresses, type Press } from "../../shared/press.ts";
 import { openDesktopClient } from "../../shared/v3-desktop-client.ts";
-import type { Choice, PressThing, Shortcut } from "../app/state.ts";
+import type { Choice, PressThing, Shortcut, Shortcuts } from "../app/state.ts";
+import { createToolHub } from "../../shared/tool-hub.ts";
 import { openProgram, type Program } from "./program.ts";
+import { inWords, shortcutTool, withShortcuts } from "./shortcut-tool.ts";
 
 /*
  * The whole way from a finger to a lamp: the software itself with its encrypted connection, a made-up Home Assistant, and two Booplers
@@ -387,6 +389,84 @@ const checks: Readonly<Record<string, () => Promise<void>>> = {
     }
     await program.do({ do: "set", settings: { howCareful: "careful" } });
     await put(kitchen, "held", null);
+  },
+  "by voice, he only saves it, asks before he replaces one, and a yes counts once": async () => {
+    let saved: Shortcuts = {};
+    let hub = withShortcuts(await createToolHub({ workspaceRoots: [], connectors: [] }), {
+      now: () => saved,
+      async find(_, names) {
+        return {
+          all: choices,
+          found: names.map((name) => choices.filter((one) => one.name === name)),
+        };
+      },
+      async lookInto(_, choice) {
+        let answer = await program.do({ do: "look-into", id: kitchen, choice });
+        return answer;
+      },
+      save(_, press, shortcut) {
+        saved = { ...saved, [press]: shortcut };
+        return true;
+      },
+    });
+    let conversation = hub.openConversation({
+      deviceId: kitchen,
+      conversationId: crypto.randomUUID(),
+      route: "official",
+      account: "made-up",
+      currentAccount: () => "made-up",
+    });
+    let say = (
+      work: string,
+      args: Record<string, unknown>,
+      answers: string[] = [],
+      isPress = false,
+    ) =>
+      conversation.call(
+        {
+          name: shortcutTool,
+          args: { when: "with each press from now on", press: "twice", ...args },
+          work,
+          answers,
+          isPress,
+        },
+        new AbortController().signal,
+      );
+    let isOn = lamp("Ceiling lamp").isOn;
+    let onTwice = () => saved.twice && inWords(saved.twice);
+    let ceiling = { home: [{ name: "Ceiling lamp", to: "off" }] };
+    let reading = { home: [{ name: "Reading lamp", to: "on or off" }] };
+    assert.equal((await say("1", ceiling)).kind, "done");
+    assert.equal(onTwice(), '"Ceiling lamp" off');
+    // His AI can't say yes by itself, and neither can words that came before anybody has heard the question.
+    for (let args of [reading, { ...reading, theirAnswer: "yes" }]) {
+      let answer = await say("2", args);
+      assert.deepEqual([answer.kind, answer.wantsYes], ["blocked", true]);
+    }
+    await say("3", { ...reading, theirAnswer: "yes" });
+    await say("4", { ...reading, theirAnswer: "unclear" }, ["2"]);
+    await say("5", { ...reading, when: "right now" }, ["4"]);
+    assert.equal(onTwice(), '"Ceiling lamp" off');
+    assert.equal((await say("6", { ...reading, theirAnswer: "yes" }, ["4"])).kind, "done");
+    assert.equal(onTwice(), '"Reading lamp" on or off');
+    assert.equal((await say("7", { ...ceiling, theirAnswer: "yes" }, ["4"])).kind, "blocked");
+    for (let args of [
+      { press: "once", ...ceiling },
+      { press: "held", home: [{ name: "Front door", to: "off" }] },
+      { press: "long press", home: [{ name: "Front door", to: "off" }] },
+      { press: "long press", home: [{ name: "Come home", to: "on" }] },
+      {
+        press: "long press",
+        what: "a door, a lock, heating, an oven or a washing machine",
+        ask: "x",
+      },
+    ])
+      assert.equal((await say("8", args)).kind, "blocked", JSON.stringify(args));
+    assert.equal((await say("9", { press: "long press", ...ceiling }, [], true)).kind, "blocked");
+    assert.deepEqual(Object.keys(saved), ["twice"]);
+    await say("10", { what: "nothing any more" });
+    assert.equal(saved.twice, undefined);
+    assert.equal(lamp("Ceiling lamp").isOn, isOn, "nothing has moved");
   },
   "a strange file or a strange page can't put anything else on a press": async () => {
     for (let strange of [

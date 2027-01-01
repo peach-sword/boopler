@@ -74,6 +74,7 @@ export function openShortcuts(onPress: Connections["onPress"]) {
       return mine;
     },
     choices: (boopler: string) => onPress.choices(boopler, limit()),
+    find: (boopler: string, names: readonly string[]) => onPress.find(boopler, names, limit()),
     /** Before somebody puts a scene on a press. He looks into it each time, also if he starts all of them by voice. */
     async lookInto(boopler: string, id: string): Promise<Answer> {
       let why = await onPress.problemWith(boopler, id, limit());

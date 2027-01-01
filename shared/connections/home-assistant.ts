@@ -1643,7 +1643,16 @@ export const harmlessIn = (text: string) => {
     const mustRun = hasToRun(names) && !(kind === "light" && saysLight(names));
     if (!kind || mayBeDoor || mustRun) return [];
     const area = one.areas === undefined ? undefined : String(one.areas).split(", ")[0]!;
-    return [{ name, domain, kind, area, isOn: /^(?:on|open|opening)$/.test(plain(one.state)) }];
+    return [
+      {
+        name,
+        names: names.split(", "),
+        domain,
+        kind,
+        area,
+        isOn: /^(?:on|open|opening)$/.test(plain(one.state)),
+      },
+    ];
   });
   return [...new Map(found.map((one) => [`${one.domain} ${one.area} ${one.name}`, one])).values()];
 };

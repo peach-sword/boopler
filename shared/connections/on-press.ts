@@ -13,8 +13,17 @@ import type { Choice, PressProblem, PressThing } from "./types.ts";
 export type Found = Choice & {
   /** Missing if nobody knows it yet. */
   readonly isOn?: boolean | undefined;
+  /** All of its names, if it has several. His AI can use each one. */
+  readonly names?: readonly string[];
   readonly order: (isOn: boolean) => { readonly tool: string; readonly args: Args };
 };
+/** What the page and the file get of it. */
+export const asChoice = ({ id, kind, name, room }: Found): Choice => ({
+  id,
+  kind,
+  name,
+  ...(room ? { room } : {}),
+});
 type Args = Readonly<Record<string, unknown>>;
 type Call = (
   tool: string,
@@ -101,15 +110,28 @@ export const runOnPress = async (
   return problems;
 };
 
+/** What each of these names means. Two things in different rooms can have the same one. */
+export const calledIn = (all: readonly Found[], names: readonly string[]) =>
+  names.map((name) => {
+    // An AI also writes "Living room: Ceiling lamp", or "Ceiling lamp (Living room)".
+    const whole = name.trim().toLowerCase();
+    const its = [whole, whole.replace(/^[^:]+: /, ""), whole.replace(/ \([^()]+\)$/, "")];
+    return all.filter(
+      (one) =>
+        one.kind !== "list" &&
+        [one.name, ...(one.names ?? [])].some((each) => its.includes(each.toLowerCase())),
+    );
+  });
+
 /** What can be switched in one Home Assistant, from its own list of what's there. */
 export const inHomeAssistant = (
   service: string,
   text: string,
   { add, off, on }: Readonly<Record<"add" | "off" | "on", string | undefined>>,
 ): readonly Found[] =>
-  harmlessIn(text).flatMap(({ area, domain, isOn, kind, name }): readonly Found[] => {
+  harmlessIn(text).flatMap(({ area, domain, isOn, kind, name, names }): readonly Found[] => {
     const room = area ? { room: area } : {};
-    const its = { id: `${service}|${domain}|${area ?? ""}|${name}`, name, kind, ...room };
+    const its = { id: `${service}|${domain}|${area ?? ""}|${name}`, name, names, kind, ...room };
     if (kind === "list")
       return add ? [{ ...its, order: () => ({ tool: add, args: { name } }) }] : [];
     if (!on || !off) return [];

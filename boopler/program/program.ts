@@ -302,6 +302,16 @@ export async function openProgram(options: ProgramOptions) {
       instructions: () => settings.all().instructions,
       placeOf: booplers.placeOf,
       connections,
+      shortcuts: {
+        now: (id) => booplers.list().find((one) => one.id === id)?.shortcuts ?? {},
+        find: shortcuts.find,
+        lookInto: shortcuts.lookInto,
+        save(id, which, its) {
+          if (!booplers.setShortcut(id, which, its)) return false;
+          door?.tellSettings(id);
+          return true;
+        },
+      },
       record: said.record,
       onTool(conversation, used) {
         let { name: connection, service } = connections.connectionOf(used.tool) ?? {};

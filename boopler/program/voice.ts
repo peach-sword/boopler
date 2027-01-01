@@ -37,6 +37,7 @@ import type { ToolHub } from "../../shared/tool-hub.ts";
 import type { ConversationObserver } from "../../shared/v3-parts.ts";
 import type { Place, SpokenLanguage } from "../../shared/v3-words.ts";
 import type { Used } from "../app/state.ts";
+import { withShortcuts, type ShortcutsByVoice } from "./shortcut-tool.ts";
 
 export type Log = (event: string, fields: Record<string, unknown>) => void;
 
@@ -60,6 +61,8 @@ export interface VoiceOptions {
   placeOf: (boopler: string) => Place | undefined;
   /** The services that he can use. They stay the same when somebody changes the AI. */
   connections: Connections;
+  /** What people put on a press by voice. */
+  shortcuts: ShortcutsByVoice;
   record: ConversationObserver;
   /** Tells what he used for the newest question of a conversation. */
   onTool: (conversation: string, used: Used) => void;
@@ -135,7 +138,10 @@ export async function openVoice(options: VoiceOptions) {
     privateValues: () => [usedKey],
     log,
   });
-  let toolHub = watchedTools(withConnections(tools.hub, connections), onTool);
+  let toolHub = watchedTools(
+    withShortcuts(withConnections(tools.hub, connections), options.shortcuts),
+    onTool,
+  );
   let memory = openMemory(options, account);
   let engine = createOfficialConversationEngine({
     endpoint,

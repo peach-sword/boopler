@@ -35,34 +35,35 @@ tools for some of them. All of it is made up.
 
 ## What is where
 
-| Path                      | What it does                                                                         |
-| ------------------------- | ------------------------------------------------------------------------------------ |
-| `main.ts`                 | The start command                                                                    |
-| `program/program.ts`      | Puts everything together, and does what people ask for on the page                   |
-| `program/booplers.ts`     | The list of Booplers: name, room, colors, and what each one does right now           |
-| `program/watched.ts`      | A thin layer around the voice that tells what every ring shows                       |
-| `program/from-google.ts`  | What came from Google, who has used it, and when it has to go                        |
-| `program/own-pictures.ts` | People's own pictures of the places where their Booplers are                         |
-| `program/shortcuts.ts`    | What people have put on two presses, three, and a long one                           |
-| `program/said.ts`         | What people asked and what he did, only on this computer                             |
-| `program/voice.ts`        | Opens the voice with its tools, its memory and the record of what it costs           |
-| `program/keys.ts`         | The keys of people's AIs, in the keychain or the keyring                             |
-| `program/text-ais.ts`     | The AIs that only know text, such as ChatGPT with somebody's plan                    |
-| `program/text-voice.ts`   | Opens the voice for them, with the same tools                                        |
-| `program/hearing.ts`      | What this computer downloads to hear and speak, and whether it's fast enough         |
-| `program/local-ai.ts`     | The AIs on this computer: what somebody already has, and what he brings himself      |
-| `program/other-ai.ts`     | Any other AI, through OpenRouter or with an address and a key                        |
-| `program/certificates.ts` | The certificate that every Boopler of this program trusts                            |
-| `program/visitors.ts`     | Who may open the page: only the person whose computer this is                        |
-| `app/state.ts`            | What the page shows, and what people can do on it. The program and the page share it |
-| `app/server.ts`           | Serves the page, and tells every open one at once when something changes             |
-| `app/actions/public/`     | The page itself, in Remix 3.5                                                        |
-| `app/ui/public/`          | RemixCN's components in our shape, see [below](#how-the-page-is-built)               |
-| `app/locales/`            | All texts in English and German                                                      |
-| `build.ts`                | Makes one file of the program and its page                                           |
-| `window/`                 | The window (Electron) and the icon                                                   |
-| `scripts/package.ts`      | The program and the window as people get them                                        |
-| `scripts/pretend.ts`      | Stands in for a few Booplers                                                         |
+| Path                       | What it does                                                                         |
+| -------------------------- | ------------------------------------------------------------------------------------ |
+| `main.ts`                  | The start command                                                                    |
+| `program/program.ts`       | Puts everything together, and does what people ask for on the page                   |
+| `program/booplers.ts`      | The list of Booplers: name, room, colors, and what each one does right now           |
+| `program/watched.ts`       | A thin layer around the voice that tells what every ring shows                       |
+| `program/from-google.ts`   | What came from Google, who has used it, and when it has to go                        |
+| `program/own-pictures.ts`  | People's own pictures of the places where their Booplers are                         |
+| `program/shortcut-tool.ts` | The same by voice: "When I press you twice, …"                                       |
+| `program/shortcuts.ts`     | What people have put on two presses, three, and a long one                           |
+| `program/said.ts`          | What people asked and what he did, only on this computer                             |
+| `program/voice.ts`         | Opens the voice with its tools, its memory and the record of what it costs           |
+| `program/keys.ts`          | The keys of people's AIs, in the keychain or the keyring                             |
+| `program/text-ais.ts`      | The AIs that only know text, such as ChatGPT with somebody's plan                    |
+| `program/text-voice.ts`    | Opens the voice for them, with the same tools                                        |
+| `program/hearing.ts`       | What this computer downloads to hear and speak, and whether it's fast enough         |
+| `program/local-ai.ts`      | The AIs on this computer: what somebody already has, and what he brings himself      |
+| `program/other-ai.ts`      | Any other AI, through OpenRouter or with an address and a key                        |
+| `program/certificates.ts`  | The certificate that every Boopler of this program trusts                            |
+| `program/visitors.ts`      | Who may open the page: only the person whose computer this is                        |
+| `app/state.ts`             | What the page shows, and what people can do on it. The program and the page share it |
+| `app/server.ts`            | Serves the page, and tells every open one at once when something changes             |
+| `app/actions/public/`      | The page itself, in Remix 3.5                                                        |
+| `app/ui/public/`           | RemixCN's components in our shape, see [below](#how-the-page-is-built)               |
+| `app/locales/`             | All texts in English and German                                                      |
+| `build.ts`                 | Makes one file of the program and its page                                           |
+| `window/`                  | The window (Electron) and the icon                                                   |
+| `scripts/package.ts`       | The program and the window as people get them                                        |
+| `scripts/pretend.ts`       | Stands in for a few Booplers                                                         |
 
 ## How the page is built
 
@@ -140,6 +141,15 @@ only says what was pressed, and hears whether it worked ([section 17 of the prot
   from "Relaxed" on, but a cushion can press, too. He looks into it when somebody picks it, and again with each press, because people change them.
 - **"On or off" counts for everything on that press together.** If one of the lamps is on, all of them go off. Blinds count by themselves.
 - **"Ask your AI"** opens a conversation that begins with the sentence. Nobody can try that on the page, because only a press opens his microphone.
+
+- **By voice:** "When I press you twice, turn off the living room lights." He saves it, does nothing of it now, and repeats it in one sentence. If something is on that press
+  already, he asks first. Before the small AI says what to save, it writes down when the user wants it and what it is. Without these two fields, a "turn off the
+  heating" became a question for the AI in 5 of 20 tries, and "I pressed you twice by accident, turn off the lamp" was saved in 5 of 20.
+
+Measured on 2 January 2027 with `gpt-6-luna`, behind the live voice and as the only AI, in English and German: 543 of 544 tries were right, and nothing was ever switched by mistake. That's 34
+different wishes, 16 times each: 17 to save something, 6 that can't be on a press, 6 for right now, and replacing, taking off and asking what's on it. In the one wrong try, he said that
+he can't. With the real live voice, 6 of 6 spoken conversations were right. **Before you change these words, try all of them again.** With "machine" among what can't be on a press, he refused a
+coffee machine in 5 of 8 German tries.
 
 `program/shortcuts-check.ts` tries all of it with two Booplers and a made-up home.
 

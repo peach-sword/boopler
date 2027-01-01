@@ -6,6 +6,7 @@ import { withConnections } from "../../shared/connections/hub.ts";
 import type { Search } from "../../shared/text-ais/search.ts";
 import type { TextAi } from "../../shared/text-ais/text-ai.ts";
 import { placeForWork } from "../../shared/v3-words.ts";
+import { withShortcuts } from "./shortcut-tool.ts";
 import { openMemory, watchedTools, type VoiceOptions } from "./voice.ts";
 
 export interface TextVoiceOptions extends Omit<VoiceOptions, "key" | "practice"> {
@@ -25,7 +26,10 @@ export async function openTextVoice(options: TextVoiceOptions) {
   let { account, connections, ears, instructions, log, mouth, onTool } = options;
   let { placeOf, profileDir, record, search, textAi, whyNot } = options;
   let tools = await openOfficialTools({ profileDir, account, search, readsWeb: true, log });
-  let toolHub = watchedTools(withConnections(tools.hub, connections, whyNot), onTool);
+  let toolHub = watchedTools(
+    withShortcuts(withConnections(tools.hub, connections, whyNot), options.shortcuts),
+    onTool,
+  );
   let memory = openMemory(options, account);
   let engine = createComputerVoiceEngine({
     ai: textAi,

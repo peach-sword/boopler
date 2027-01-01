@@ -46,6 +46,8 @@ import { inHome, isFields } from "./home-scripts.ts";
 import { isFree, type HowCareful, type ReadHowCareful } from "./how-careful.ts";
 import { openKeyring, type Keyring } from "./keyring.ts";
 import {
+  asChoice,
+  calledIn,
   deviceChoice,
   inHomeAssistant,
   inReminders,
@@ -1740,12 +1742,14 @@ export const openConnections = async ({
     /** What people can put on a press, see `on-press.ts`. */
     onPress: {
       choices: async (boopler: string, signal: AbortSignal): Promise<Choice[]> =>
-        (await foundFor(boopler, signal)).map(({ id, kind, name, room }) => ({
-          id,
-          kind,
-          name,
-          ...(room ? { room } : {}),
-        })),
+        (await foundFor(boopler, signal)).map(asChoice),
+      find: async (boopler: string, names: readonly string[], signal: AbortSignal) => {
+        const all = await foundFor(boopler, signal);
+        return {
+          all: all.map(asChoice),
+          found: calledIn(all, names).map((those) => those.map(asChoice)),
+        };
+      },
       /** Whether a scene also moves a door, or nobody can see what's in it. He looks into it, and starts nothing. */
       problemWith: async (
         boopler: string,
