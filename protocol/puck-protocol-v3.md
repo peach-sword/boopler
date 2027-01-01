@@ -1271,7 +1271,8 @@ press again after 200 ms
 and without a yes:
 
 - It can switch lamps, plugs, fans and TVs, move blinds, start a scene or a script, put something on a list, or ask the AI something.
-- Doors, garages, gates, locks, heating, ovens and other machines can't be on a press, and neither can what has to run all the time, such as a freezer.
+- Doors, garages, gates, locks, heating, ovens and other machines can't be on a press, and neither can what has to run all the time, such as a freezer, or a
+  scene with a door in it.
 - The same counts for what the AI does for such a sentence, until somebody says something themselves: no door moves, and it asks before
   everything that it asks for at "Careful".
 

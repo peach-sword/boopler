@@ -136,8 +136,8 @@ only says what was pressed, and hears whether it worked ([section 17 of the prot
   presses him. It's saved with its name and its room in `booplers.json`, and goes when he's removed. After a new name in Home Assistant, people pick it once more.
 - **It goes the same way as an order by voice,** only without anybody's words and without a yes. So whatever needs one of them doesn't happen. Doors, locks,
   heating and machines aren't in the list at any level of "How careful should he be?". Blinds follow that level.
-- **Scenes and scripts** are the same as by voice. At "Careful", he looks into them each time, and doesn't start one with a door in it, or one
-  that he can't look into. People hear that as soon as they pick it. From "Relaxed" on, he starts all of them, and the page says what's in it.
+- **A scene or a script with a door in it can't be on a press,** at no level, and neither can one that he can't look into. By voice, he starts all of them
+  from "Relaxed" on, but a cushion can press, too. He looks into it when somebody picks it, and again with each press, because people change them.
 - **"On or off" counts for everything on that press together.** If one of the lamps is on, all of them go off. Blinds count by themselves.
 - **"Ask your AI"** opens a conversation that begins with the sentence. Nobody can try that on the page, because only a press opens his microphone.
 

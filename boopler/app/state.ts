@@ -542,8 +542,6 @@ export type Answer =
       ok: true;
       models?: string[];
       choices?: Choice[];
-      /** What people should know about a scene before they put it on a press. */
-      note?: "door" | "unseen";
     }
   | { ok: false; why: Refusal; problems?: PressProblem[] };
 

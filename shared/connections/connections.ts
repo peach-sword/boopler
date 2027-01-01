@@ -1457,7 +1457,8 @@ export const openConnections = async ({
         const { abilities } = entry.kept;
         const level = howCarefulNow();
         const mayOpenDoors = !pressed.getStore() && mayOpenDoorsIn(entry.kept);
-        const mayRunScripts = !isTrial && mayRunScriptsIn(entry.kept);
+        // A cushion can press, too. So he looks into each scene then, at every level.
+        const mayRunScripts = !pressed.getStore() && mayRunScriptsIn(entry.kept);
         const mayOpenUnnamed = mayOpenDoors && isFree(level, "unnamedDoors");
         // He looks once for each order, also if it goes out in parts.
         let seen: ReturnType<OpenService["call"]> | undefined;
@@ -1758,11 +1759,6 @@ export const openConnections = async ({
         const how = { boopler, signal, isPress: true, isTrial: true };
         const { isDone, text } = await call(tool, args, how);
         return isDone ? undefined : whyNotOnPress(text);
-      },
-      /** Whether he starts a scene without looking into it, as he does by voice from "relaxed" on. */
-      startsAnyScene: (id: string) => {
-        const entry = entries.get(id.split("|")[0]!);
-        return entry !== undefined && mayRunScriptsIn(entry.kept);
       },
       run: async (boopler: string, things: readonly PressThing[], signal: AbortSignal) =>
         runOnPress(

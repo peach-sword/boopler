@@ -266,9 +266,10 @@ function Change(handle: Handle<{ boopler: Boopler; press: Press; onClose: () => 
     if (!isPicked || one.kind !== "scene") return;
     let answer = await act({ do: "look-into", id: boopler.id, choice: one.id });
     if (handle.signal.aborted) return;
-    let { refusals, shortcuts: words } = pageOf(handle).text;
-    if (!answer.ok) things = things.filter(({ id }) => id !== one.id);
-    problem = answer.ok ? answer.note && words.notes[answer.note] : refusals[answer.why];
+    if (!answer.ok) {
+      things = things.filter(({ id }) => id !== one.id);
+      problem = pageOf(handle).text.refusals[answer.why];
+    }
     void handle.update();
   }
 

@@ -171,15 +171,19 @@ const checks: Readonly<Record<string, () => Promise<void>>> = {
       program.do({ do: "look-into", id: kitchen, choice: choose(name).id });
     for (let name of ["Dinner", "Filmabend für alle", "Kitchen lamp"])
       assert.deepEqual(await look(name), { ok: true }, name);
-    for (let name of ["Arriving", "Come home"])
-      assert.deepEqual(await look(name), { ok: false, why: "shortcut-door" }, name);
-    assert.deepEqual(await look("From an app"), { ok: false, why: "shortcut-unseen" });
-    assert.deepEqual(home.seen.scripts, [], "he only looks");
-    // From "relaxed" on, he starts all of them by voice, so a press does, too. But people hear what's in it.
-    await program.do({ do: "set", settings: { howCareful: "relaxed" } });
-    assert.deepEqual(await look("Come home"), { ok: true, note: "door" });
-    assert.deepEqual(await look("From an app"), { ok: true, note: "unseen" });
-    await program.do({ do: "set", settings: { howCareful: "careful" } });
+    // From "relaxed" on, he starts all of them by voice, but a cushion can press, too.
+    let scene = { do: "home", things: [choose("Come home"), choose("Arriving")] } as const;
+    await put(kitchen, "held", { do: "home", things: [...scene.things] });
+    for (let howCareful of ["relaxed", "without-asking", "careful"] as const) {
+      await program.do({ do: "set", settings: { howCareful } });
+      for (let name of ["Arriving", "Come home"])
+        assert.deepEqual(await look(name), { ok: false, why: "shortcut-door" }, name);
+      assert.deepEqual(await look("From an app"), { ok: false, why: "shortcut-unseen" });
+      let answer = await program.do({ do: "try-shortcut", id: kitchen, press: "held" });
+      assert.deepEqual(answer.ok ? [] : answer.problems?.map(({ why }) => why), ["door", "door"]);
+    }
+    assert.deepEqual([home.seen.scripts, thing("Garage").state], [[], "closed"], "he only looks");
+    await put(kitchen, "held", null);
   },
   "both have shortcuts of their own, and hear only which ones": async () => {
     let things = [

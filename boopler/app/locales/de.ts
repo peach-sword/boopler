@@ -150,10 +150,6 @@ export const de: Texts = {
     saysSuch: "Was steht heute in meinem Kalender?",
     noHome: "Noch ist nichts da, das er schalten kann.",
     noList: "Noch ist keine Liste da.",
-    notes: {
-      door: "Diese bewegt auch eine Tür oder ein Schloss.",
-      unseen: "Er sieht nicht, was in dieser steckt. Sie könnte auch eine Tür öffnen.",
-    },
     problems: {
       gone: (name) => `${name} ist nicht mehr da.`,
       door: (name) => `${name} bewegt auch eine Tür, darum hat er nichts gemacht.`,

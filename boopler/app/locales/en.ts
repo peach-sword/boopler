@@ -178,10 +178,6 @@ export const en = {
     saysSuch: "What's on my calendar today?",
     noHome: "There's nothing yet that he can switch.",
     noList: "There's no list yet.",
-    notes: {
-      door: "This one also moves a door or a lock.",
-      unseen: "He can't see what's in this one. It could also open a door.",
-    },
     problems: {
       gone: (name: string) => `${name} isn't there any more.`,
       door: (name: string) => `${name} also moves a door, so he left it alone.`,

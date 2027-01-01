@@ -74,14 +74,10 @@ export function openShortcuts(onPress: Connections["onPress"]) {
       return mine;
     },
     choices: (boopler: string) => onPress.choices(boopler, limit()),
-    /** Before somebody puts a scene on a press. By voice, he also looks into it, or starts it anyway, as they've set it. */
+    /** Before somebody puts a scene on a press. He looks into it each time, also if he starts all of them by voice. */
     async lookInto(boopler: string, id: string): Promise<Answer> {
       let why = await onPress.problemWith(boopler, id, limit());
-      if (!why) return { ok: true };
-      let isKnown = why === "door" || why === "unseen";
-      if (isKnown && onPress.startsAnyScene(id))
-        return { ok: true, note: why as "door" | "unseen" };
-      return { ok: false, why: `shortcut-${why}` };
+      return why ? { ok: false, why: `shortcut-${why}` } : { ok: true };
     },
   };
 }
