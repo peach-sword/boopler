@@ -149,7 +149,7 @@ export type ConversationClientDeps<Companion> = {
     readonly metrics: ConversationMetrics;
   }) => void;
   // The companion answered and accepts this device.
-  readonly onReady?: () => void;
+  readonly onReady?: (companion: { readonly takesPresses: boolean }) => void;
   // What the companion has decided for this device. With show, somebody is looking at its ring right now.
   readonly onSettings?: (settings: Partial<DeviceSettings>, show?: Show) => void;
   // What this device tells about itself, for a companion that wants to hear it.
@@ -616,7 +616,7 @@ export const createConversationClient = <Companion>(deps: ConversationClientDeps
       to.takesPresses = message.takesPresses === true;
       to.cancelConnect?.();
       deps.trace?.("ready");
-      deps.onReady?.();
+      deps.onReady?.({ takesPresses: to.takesPresses });
       tellStatus();
       sendPress(to);
       return start(to);

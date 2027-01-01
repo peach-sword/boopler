@@ -120,12 +120,28 @@ export const showMsOf = (show: Show) =>
       : // Only a part of his ring is lit. If the same comes again in time, it stays that way.
         3_000;
 
-// What the ring can show briefly while the microphone is off: a settings/setup preview or the low-battery blink.
-export type RingShow = Show | "low-battery";
+/**
+ * What came of two presses, three, or a long one. Only the ring says it, because somebody may be asleep. "done" is his color for listening, once and
+ * calm. "failed" is the one for thinking, which has just turned, and blinks twice. Red is only for the battery.
+ */
+export const pressShows = {
+  done: { ms: 900, inputRange: [0, 0.15, 0.55, 1], outputRange: [0, 1, 1, 0] },
+  failed: {
+    ms: 840,
+    inputRange: [0, 0.06, 0.3, 0.36, 0.58, 0.64, 0.88, 1],
+    outputRange: [0, 1, 1, 0, 0, 1, 1, 0],
+  },
+} as const;
 
-export const ringShowMsOf = (show: RingShow, isReduced = false) =>
-  show === "low-battery" ? lowBatteryBlinkMs(isReduced) : showMsOf(show);
-export const shownLightOf = (show: Show) => (show === "thinking" ? "thinking" : "listening");
+// What the ring can show briefly while the microphone is off: a settings/setup preview, the low-battery blink, or what came of a press.
+export type RingShow = Show | "low-battery" | keyof typeof pressShows;
+
+export const ringShowMsOf = (show: RingShow, isReduced = false) => {
+  if (show === "low-battery") return lowBatteryBlinkMs(isReduced);
+  return show === "done" || show === "failed" ? pressShows[show].ms : showMsOf(show);
+};
+export const shownLightOf = (show: RingShow) =>
+  show === "thinking" || show === "failed" ? "thinking" : "listening";
 export const isInQuarters = (degrees: number, quarters: Quarters) => degrees < quarters * 90;
 
 // The comet's brightness around the ring, clockwise from its turning point: a long tail, then the head.

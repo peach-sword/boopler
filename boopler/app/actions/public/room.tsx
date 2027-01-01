@@ -470,6 +470,7 @@ export function Room(handle: Handle<{ boopler: Boopler; isOpen: boolean }>) {
               <button
                 type="button"
                 title={him.change}
+                aria-label={`${called}, ${him.edit}`}
                 mix={[styles.name, on("click", () => open(true))]}
               >
                 <span mix={styles.called}>
