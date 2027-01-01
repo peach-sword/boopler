@@ -63,6 +63,8 @@ export type ToolCall = {
   readonly heard?: ReadonlyMap<string, string>;
   // What the person has said for this piece of work. Only for what has to be sure that a person means it, and it goes nowhere else.
   readonly words?: () => Promise<string | undefined>;
+  // Nobody has said it right now: it's on a press, and a cushion can press, too.
+  readonly isPress?: boolean;
 };
 
 export type Effect =

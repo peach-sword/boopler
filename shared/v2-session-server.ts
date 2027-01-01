@@ -20,7 +20,8 @@ import { streamLimits, v2SessionPath, type EngineFactory } from "./v2-protocol.t
 import { createStreamingSession } from "./v2-session.ts";
 import type { ConversationEngine } from "./v3-engine.ts";
 import { v3Limits, v3SessionPath } from "./v3-protocol.ts";
-import { createConversationSession } from "./v3-session.ts";
+import type { Press } from "./press.ts";
+import { createConversationSession, type PressOutcome } from "./v3-session.ts";
 
 type SocketData = {
   readonly device: Device;
@@ -101,6 +102,8 @@ export type V2ServerOptions = {
   // What a device is told when it connects, and again after tellSettings().
   readonly settingsOf?: (deviceId: string) => DeviceSettings | undefined;
   readonly onDevice?: (deviceId: string, event: DeviceEvent) => void;
+  // Somebody has pressed a device twice, three times or for long. Without it, no device sends that here.
+  readonly onPress?: (deviceId: string, press: Press) => Promise<PressOutcome>;
   // Takes a device off the list, because it said with its own secret that it's gone. Without it,
   // /v3/pairing doesn't exist here.
   readonly remove?: (deviceId: string) => Promise<unknown>;
@@ -140,6 +143,7 @@ export const startV2Server = async ({
   adding,
   settingsOf,
   onDevice,
+  onPress,
   remove,
   leaving,
   legacyFetch,
@@ -278,6 +282,7 @@ export const startV2Server = async ({
         ...(revision === undefined ? {} : { revision }),
         ...(clock ? { clock } : {}),
         ...(settingsOf ? { settings: () => settingsOf(id) } : {}),
+        ...(onPress ? { onPress: (press) => onPress(id, press) } : {}),
         ...(onDevice
           ? {
               onStatus: (status) => onDevice(id, { type: "status", status }),

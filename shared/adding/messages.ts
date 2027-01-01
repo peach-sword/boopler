@@ -1,3 +1,4 @@
+import { presses } from "../press.ts";
 import type { DeviceSettings, DeviceStatus, Show } from "./steps.ts";
 
 // The messages of protocol/puck-protocol-v3.md, section 15: how a Boopler that belongs to nobody yet
@@ -138,13 +139,16 @@ const isWhole = (value: unknown, low: number, high: number): value is number =>
 // Takes what's right and leaves out the rest, so a program with more settings still works with him.
 export const readSettings = (value: unknown): Partial<DeviceSettings> => {
   if (!isRecord(value)) return {};
-  const { name, color, thinkingColor, offAfterSeconds, quieterDb } = value;
+  const { name, color, thinkingColor, offAfterSeconds, quieterDb, shortcuts } = value;
   return {
     ...(typeof name === "string" ? { name } : {}),
     ...(isColor(color) ? { color } : {}),
     ...(isColor(thinkingColor) ? { thinkingColor } : {}),
     ...(isWhole(offAfterSeconds, 10, 120) ? { offAfterSeconds } : {}),
     ...(isWhole(quieterDb, 0, 40) ? { quieterDb } : {}),
+    ...(Array.isArray(shortcuts)
+      ? { shortcuts: presses.filter((one) => shortcuts.includes(one)) }
+      : {}),
   };
 };
 

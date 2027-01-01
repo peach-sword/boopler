@@ -1,7 +1,7 @@
 import { aboveAudibleFloor, int16ToBytes } from "../../shared/pcm.ts";
 import type { PriceTable } from "../../shared/usage.ts";
 import { fixtureKey } from "./account.ts";
-import { sayMark } from "./live-protocol.ts";
+import { answerPrompt, sayMark } from "./live-protocol.ts";
 import { fixtureSessionProvider, liveSessionProvider } from "./usage-file.ts";
 import { officialPrices } from "./usage-store.ts";
 
@@ -309,6 +309,8 @@ export const startLiveFixture = (script?: FixtureScript) => {
       if (turn && pending.includes(turn)) pending.splice(pending.indexOf(turn), 1);
       if (kind !== "commentary") return;
       const text = String(event.content);
+      if (!script && text === answerPrompt)
+        return say("That was on your press. This was only practice.", 2_500);
       say(text.startsWith(sayMark) ? text.slice(sayMark.length).trim() : text);
     };
     return {

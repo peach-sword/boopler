@@ -9,6 +9,7 @@ import {
   type DeviceList,
   type ProfilePaths,
 } from "../../shared/pairing.ts";
+import { presses, type Press } from "../../shared/press.ts";
 import { readPrivateJson } from "../../shared/private-file.ts";
 import type { Place } from "../../shared/v3-words.ts";
 import { texts } from "../app/locales/texts.ts";
@@ -23,8 +24,11 @@ import {
   type Language,
   type Room,
   type Settings,
+  type Shortcut,
+  type Shortcuts,
 } from "../app/state.ts";
 import { createSavedFile } from "./saved-file.ts";
+import { readShortcuts } from "./shortcuts.ts";
 
 /** What's kept about each one, beside the pairing in `devices.json`. */
 interface Kept {
@@ -37,6 +41,7 @@ interface Kept {
   /** What he says he is, such as "phone" for the test app. Missing for everybody who was added before 29 December 2026. */
   model?: string | undefined;
   seenAt?: string | undefined;
+  shortcuts: Shortcuts;
 }
 
 /** After so long without a connection, the page says what helps if he stays dark. */
@@ -75,10 +80,8 @@ const freeRoom = (others: readonly Pick<Kept, "room">[]) =>
 
 function readKept(value: unknown, before: readonly Kept[]): Kept | undefined {
   if (typeof value !== "object" || value === null) return undefined;
-  let { color, id, isRoomPicked, model, name, room, seenAt, thinkingColor } = value as Record<
-    string,
-    unknown
-  >;
+  let { color, id, isRoomPicked, model, name, room, seenAt, shortcuts, thinkingColor } =
+    value as Record<string, unknown>;
   if (!isText(id) || !isText(name) || !isRoom(room) || !isColor(color)) return undefined;
   return {
     id,
@@ -91,6 +94,7 @@ function readKept(value: unknown, before: readonly Kept[]): Kept | undefined {
     thinkingColor: isColor(thinkingColor) ? thinkingColor : thinkingColors.peach,
     ...(isText(model) ? { model } : {}),
     ...(isText(seenAt) ? { seenAt } : {}),
+    shortcuts: readShortcuts(shortcuts),
   };
 }
 
@@ -156,6 +160,7 @@ export async function openBooplers(
       isRoomPicked: from.room !== undefined,
       color: colors.green,
       thinkingColor: thinkingColors.peach,
+      shortcuts: {},
       ...from,
       id,
     };
@@ -229,6 +234,7 @@ export async function openBooplers(
         color: one.color,
         thinkingColor: one.thinkingColor,
         seenAt: one.seenAt,
+        shortcuts: one.shortcuts,
         isMissing: isMissing(one),
         ...liveOf(one.id),
       })),
@@ -236,6 +242,20 @@ export async function openBooplers(
     read,
     follow,
     change,
+
+    shortcut: (id: string, press: Press): Shortcut | undefined => find(id)?.shortcuts[press],
+    /** What somebody puts on a press. Nothing takes it off. */
+    setShortcut(id: string, press: Press, shortcut: Shortcut | undefined) {
+      if (!find(id)) return false;
+      kept = kept.map((one) => {
+        if (one.id !== id) return one;
+        let { [press]: _before, ...others } = one.shortcuts;
+        return { ...one, shortcuts: shortcut ? { ...others, [press]: shortcut } : others };
+      });
+      onChange();
+      save();
+      return true;
+    },
 
     /** Somebody pressed him while adding one. He's a new one every time, because his number is printed on his back and proves nothing. */
     async add({ credentialSha256, model, number }: Newcomer) {
@@ -367,6 +387,7 @@ export async function openBooplers(
           thinkingColor: one.thinkingColor,
           offAfterSeconds: settings.offAfterSeconds,
           quieterDb: settings.quieterDb,
+          shortcuts: presses.filter((press) => one.shortcuts[press]),
         }
       );
     },

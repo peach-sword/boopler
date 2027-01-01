@@ -117,6 +117,8 @@ type AgentTurn = {
   heard?: ReadonlyMap<string, string>;
   // What they've said, once it's known.
   words?: string;
+  // It's for what somebody has put on a press, at least in part.
+  isPress?: boolean;
 };
 
 // A tool wants a yes from the person. Their words can only be one if they have heard Boopler ask.
@@ -150,6 +152,8 @@ export type ConversationCoreOptions = {
   readonly credential?: string;
   readonly conversationId: string;
   readonly generation: number;
+  // What the person has put on the press that this conversation is for. It's the first thing that he hears.
+  readonly asks?: string;
   readonly events: ConversationEvents;
   readonly toolHub?: ToolHub;
   // The saved memory of paired buttons. Without it every conversation starts fresh.
@@ -222,6 +226,7 @@ export const createConversationCore = ({
   credential,
   conversationId,
   generation,
+  asks,
   events,
   toolHub,
   memory: savedMemory,
@@ -570,6 +575,8 @@ export const createConversationCore = ({
     return said.slice(Math.max(0, start));
   };
 
+  const isFromPress = (said: readonly Utterance[]) => asks !== undefined && said[0]?.number === 1;
+
   // Which questions somebody's words can answer. Every speaker tells what it has played, so before the first sound
   // of a conversation, there's none.
   const answersOf = (turn: AgentTurn) =>
@@ -597,6 +604,7 @@ export const createConversationCore = ({
     turn.saidAt ??= said[0]!.firstHeardAt;
     turn.heard ??= said[0]!.heard;
     turn.words = [turn.words, text].filter(Boolean).join(" ");
+    turn.isPress ||= isFromPress(said);
     lastServed = request.number;
     return {
       kind: "asked",
@@ -644,8 +652,14 @@ export const createConversationCore = ({
     // A backend that hears the words by itself has never asked for them.
     const words = async () => turn.words ?? (await requestOf(turn))?.text.trim();
     const { heard = new Map<string, string>() } = turn;
+    // A backend that hears the words by itself has them already, too.
+    if (asks !== undefined && turn.isPress === undefined) {
+      const request = await requestOf(turn);
+      turn.isPress = request !== undefined && isFromPress(partsOf(request));
+    }
+    const isPress = turn.isPress === true;
     const done = desk.call(
-      { name, args, work: workId, answers: answersOf(turn), heard, words },
+      { name, args, work: workId, answers: answersOf(turn), heard, words, isPress },
       stop,
     );
     const running = { mayChange, done };

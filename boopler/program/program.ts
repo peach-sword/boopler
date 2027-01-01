@@ -26,12 +26,14 @@ import { authorizationDigest, checkProfileDir, matchDevice } from "../../shared/
 import { createLogHandler } from "../../shared/phone-log-route.ts";
 import { createPhoneLogStore } from "../../shared/phone-log-store.ts";
 import { phoneLogPath } from "../../shared/phone-log.ts";
+import { isPress, type Press } from "../../shared/press.ts";
 import { removeHalfWritten } from "../../shared/private-file.ts";
 import { isLowBattery } from "../../shared/puck-light.ts";
 import { softwareRevision } from "../../shared/revision.ts";
 import { openUpdates, updatesPath } from "../../shared/updates/offer.ts";
 import { ourSource, type Source } from "../../shared/updates/source.ts";
 import { startV2Server } from "../../shared/v2-session-server.ts";
+import type { PressOutcome } from "../../shared/v3-session.ts";
 import type { ConversationOwner } from "../../shared/v2-conversations.ts";
 import { monthOf, officialSummary } from "../../shared/usage.ts";
 import {
@@ -57,6 +59,7 @@ import { openKeys } from "./keys.ts";
 import { openOwnPictures } from "./own-pictures.ts";
 import { notWhileItTrains, openFromGoogle } from "./from-google.ts";
 import { openSaid } from "./said.ts";
+import { openShortcuts, readShortcut } from "./shortcuts.ts";
 import { checkSettings, openSettings } from "./settings.ts";
 import { openLocalAi, type LocalAiAt } from "./local-ai.ts";
 import { openOtherAi } from "./other-ai.ts";
@@ -130,6 +133,7 @@ function computerName() {
 const problemOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const refused = (why: Refusal): Answer => ({ ok: false, why });
 const done: Answer = { ok: true };
+const atOnce: ReadonlySet<Action["do"]> = new Set(["find-choices", "look-into", "try-shortcut"]);
 
 /** The software itself. It works without any page: the Booplers connect to it, and it holds their conversations. */
 export async function openProgram(options: ProgramOptions) {
@@ -208,6 +212,7 @@ export async function openProgram(options: ProgramOptions) {
     },
     log,
   });
+  let shortcuts = openShortcuts(connections.onPress);
   /** Where on the page somebody connects something. */
   let connectingWhat: Connectable = "anything";
   let keys = openKeys(paths.dir, madeUpAis?.openAi.replace(/\/v1$/, ""));
@@ -573,6 +578,18 @@ export async function openProgram(options: ProgramOptions) {
     await said.saved();
   }
 
+  /** Somebody has pressed him twice, three times or for long. His ring shows what came of it. */
+  async function press(id: string, which: Press): Promise<PressOutcome> {
+    // While the page asks which one looks like him, he may be somebody else's.
+    let its = adding.isDoubtful(id) ? undefined : booplers.shortcut(id, which);
+    if (!its) return "failed";
+    if (its.do === "ask") return { asks: its.says };
+    let problems = await shortcuts.run(id, its);
+    if (problems.length > 0)
+      log("press-failed", { press: which, why: problems.map(({ why }) => why) });
+    return problems.length > 0 ? "failed" : "done";
+  }
+
   /** One after the other, so two pages can't get in each other's way. */
   let queue: Promise<unknown> = Promise.resolve();
   function inTurn<Result>(run: () => Promise<Result>) {
@@ -649,6 +666,7 @@ export async function openProgram(options: ProgramOptions) {
         },
       },
       settingsOf: (id) => booplers.settingsOf(id, settings.all(), settings.language()),
+      onPress: press,
       onDevice(id, event) {
         if (event.type === "status") {
           booplers.note(id, { battery: batteryIn(event.status) });
@@ -774,6 +792,25 @@ export async function openProgram(options: ProgramOptions) {
         return done;
       case "remove":
         return (await sayGoodbye(action.id)) ? done : refused("unknown-boopler");
+      case "find-choices":
+        return { ok: true, choices: await shortcuts.choices(action.id) };
+      case "look-into":
+        return shortcuts.lookInto(action.id, String(action.choice));
+      case "set-shortcut": {
+        let its = action.shortcut === null ? undefined : readShortcut(action.shortcut);
+        if (!isPress(action.press) || (action.shortcut !== null && !its)) return refused("failed");
+        if (!booplers.setShortcut(action.id, action.press, its)) return refused("unknown-boopler");
+        door?.tellSettings(action.id);
+        return done;
+      }
+      case "try-shortcut": {
+        let its = booplers.shortcut(action.id, action.press);
+        if (!its) return refused("unknown-boopler");
+        let problems = await shortcuts.run(action.id, its);
+        return problems.length > 0
+          ? { ok: false, why: "shortcut-failed", problems: [...problems] }
+          : done;
+      }
       case "close-farewell":
         closeFarewell(action.id);
         return done;
@@ -961,7 +998,10 @@ export async function openProgram(options: ProgramOptions) {
       return connections.finish(url);
     },
     do: (action: Action): Promise<Answer> =>
-      inTurn(() => act(action)).catch((error: unknown) => failed(action.do, error)),
+      // A lamp can take a while to answer, and nothing else waits for it.
+      (atOnce.has(action.do) ? act(action) : inTurn(() => act(action))).catch((error: unknown) =>
+        failed(action.do, error),
+      ),
     /** Somebody gives him a picture of their own. It can take a moment, and nothing else waits for it. */
     async takePicture(id: string, photo: Uint8Array): Promise<Answer> {
       let isHere = () => booplers.list().some((one) => one.id === id);

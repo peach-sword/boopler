@@ -157,6 +157,27 @@ export type ConnectingFailure =
   | "withdrawn"
   | "failed";
 
+/** Something that people can put on a press. */
+export interface Choice {
+  id: string;
+  name: string;
+  /** Missing if nobody has said where it is. */
+  room?: string;
+  /** A scene or a script only starts. Something can go on a list, and everything else goes on and off, or up and down. */
+  kind: "light" | "device" | "blinds" | "scene" | "list";
+}
+/** "over": off if it's on, and on if it isn't. A scene is always "on". */
+export type PressTo = "on" | "off" | "over";
+export type PressThing = Choice & { to: PressTo };
+/**
+ * Why something on a press didn't work. It isn't there any more, it also moves a door, nobody can see whether it does, or it didn't do it, such as a
+ * lamp without power.
+ */
+export interface PressProblem {
+  name: string;
+  why: "gone" | "door" | "unseen" | "failed";
+}
+
 /** What people can do on the page. */
 export type ConnectionAction =
   /**

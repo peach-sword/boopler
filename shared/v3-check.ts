@@ -4,6 +4,7 @@ import { createConversationLight } from "./conversation-light.ts";
 import type { DeviceStatus } from "./adding/steps.ts";
 import { createManualClock } from "./manual-clock.ts";
 import { aboveAudibleFloor, int16ToBytes } from "./pcm.ts";
+import { createPresses, type Press } from "./press.ts";
 import type { PuckLight } from "./puck-light.ts";
 import { repeatsButler } from "./v3-echo.ts";
 import {
@@ -31,7 +32,7 @@ import {
 import { hasSpokenWords, isGoodbye, isThanks } from "./v3-goodbye.ts";
 import type { ToolAnswer, ToolCall, ToolHub } from "./tool-hub.ts";
 import { createConversationCore } from "./v3-conversation.ts";
-import { createConversationSession } from "./v3-session.ts";
+import { createConversationSession, type PressOutcome } from "./v3-session.ts";
 
 // Runs both halves of the v3 protocol against each other: the client that the phone uses and the
 // companion's gateway, with a stand-in for the voice provider. Time is controlled, so minutes of
@@ -77,6 +78,9 @@ type RoomOptions = {
   ) => Promise<void>;
   readonly deviceStatus?: () => DeviceStatus;
   readonly onLowBatteryBlink?: () => void;
+  // What the software does for a press. Without it, it's an older one.
+  readonly onPress?: (press: Press) => Promise<PressOutcome>;
+  readonly inUse?: readonly Press[];
 };
 
 const createRoom = (options: RoomOptions = {}) => {
@@ -99,6 +103,8 @@ const createRoom = (options: RoomOptions = {}) => {
   let workCancelled = 0;
   let opened = 0;
   let closes = 0;
+  const asked: (string | undefined)[] = [];
+  const pressed: string[] = [];
   let providerSpeech: { source: SpeechSource; frames: number }[] = [];
   let utterance = 0;
 
@@ -126,9 +132,10 @@ const createRoom = (options: RoomOptions = {}) => {
   };
 
   const engine: ConversationEngine = () => ({
-    open: (_identity, given) => {
+    open: ({ asks }, given) => {
       events = given;
       opened += 1;
+      asked.push(asks);
       return {
         opened: options.opens?.() ?? Promise.resolve({ memory: "fresh" as const }),
         appendAudio: async (pcm16) => {
@@ -185,6 +192,7 @@ const createRoom = (options: RoomOptions = {}) => {
       engine,
       clock,
       ...(options.deviceStatus ? { onStatus: () => undefined } : {}),
+      ...(options.onPress ? { onPress: options.onPress } : {}),
       log: (event, fields) => {
         log.push({ event, at: clock.now(), fields: { ...fields } });
         windowLight.observe({ event, ...fields });
@@ -263,6 +271,7 @@ const createRoom = (options: RoomOptions = {}) => {
     ...(options.seconds === undefined ? {} : { inactivitySeconds: () => options.seconds! }),
     ...(options.deviceStatus ? { status: options.deviceStatus } : {}),
     ...(options.onLowBatteryBlink ? { onLowBatteryBlink: options.onLowBatteryBlink } : {}),
+    onPressed: (result) => pressed.push(result),
     onView: (view) => views.push(view),
     sound: (kind) => sounds.push(kind),
     onSummary: (summary) => summaries.push(summary),
@@ -297,12 +306,26 @@ const createRoom = (options: RoomOptions = {}) => {
     }
   };
 
+  const finger = createPresses({ clock, inUse: () => options.inUse ?? [], talks: client });
+  // Each number is how long the finger stays down, or how long it's away, by turns.
+  const presses = async (...times: readonly number[]) => {
+    for (const [index, ms] of times.entries()) {
+      if (index % 2 === 0) finger.down();
+      await pass(ms);
+      if (index % 2 === 0) finger.up();
+      await settle();
+    }
+  };
+
   const messages = (type: string) =>
     wire.filter(({ from, message }) => from === "companion" && message.type === type);
 
   return {
     client,
     clock,
+    asked,
+    pressed,
+    presses,
     pass,
     say,
     settle,
@@ -2501,6 +2524,228 @@ const checks: readonly (readonly [name: string, run: () => Promise<void>])[] = [
       room.client.interrupt("background");
       await room.pass(100);
       assert.equal(blinks, 2);
+      room.client.dispose();
+    },
+  ],
+  [
+    "two presses, three and a long one run once each, without a sound, and one press still talks at once",
+    async () => {
+      const ran: Press[] = [];
+      const room = createRoom({
+        inUse: ["twice", "three-times", "held"],
+        onPress: async (press) => {
+          ran.push(press);
+          return press === "held" ? "failed" : "done";
+        },
+      });
+      const sent = () =>
+        room.wire.flatMap(({ message }) => (message.type === "button.pressed" ? [message] : []));
+      await room.presses(100, 180, 100, 600);
+      assert.deepEqual([ran.splice(0), room.pressed.splice(0)], [["twice"], ["done"]]);
+      await room.presses(100, 180, 100, 180, 100, 600);
+      assert.deepEqual([ran.splice(0), room.pressed.splice(0)], [["three-times"], ["done"]]);
+      await room.presses(1_500, 600);
+      assert.deepEqual([ran.splice(0), room.pressed.splice(0)], [["held"], ["failed"]]);
+      // That's for switching him off.
+      await room.presses(3_500, 600);
+      assert.deepEqual([ran, room.light()], [[], "off"]);
+      assert.deepEqual(
+        sent().map(({ number, press }) => [number, press]),
+        [
+          [1, "twice"],
+          [2, "three-times"],
+          [3, "held"],
+        ],
+      );
+      assert.deepEqual(room.sounds, []);
+      assert.equal(room.heardByProvider(), 0, "nobody heard a word of it");
+      assert.ok(!room.capturing());
+
+      room.client.tap();
+      await room.pass(100);
+      assert.equal(room.light(), "listening");
+      room.client.dispose();
+    },
+  ],
+  [
+    "the first press opens the conversation at once, and its words wait here until nobody presses again",
+    async () => {
+      const starts = async (inUse: readonly Press[]) => {
+        const room = createRoom({ inUse, onPress: async () => "done" });
+        room.count();
+        await room.presses(60);
+        const at = room.clock.now();
+        assert.equal(room.light(), "connecting");
+        await room.pass(1_000);
+        const first = (type: string) =>
+          room.wire.find(({ message }) => message.type === type)!.at - at;
+        const heardAt = room.log.find(({ event }) => event === "v3-listening")!.at - at;
+        const { length } = room.wordsHeard;
+        assert.deepEqual(room.wordsHeard, upTo(length), "every word, in order");
+        room.client.dispose();
+        return [first("conversation.start"), first("conversation.open"), heardAt];
+      };
+      assert.deepEqual(await starts([]), await starts(["held"]));
+      const [start, open, heard] = await starts(["twice"]);
+      assert.deepEqual([start, open], (await starts([])).slice(0, 2));
+      near(heard, 400, "the first word goes out");
+    },
+  ],
+  [
+    "a press in a conversation only ends it, and nothing else happens",
+    async () => {
+      const ran: Press[] = [];
+      const room = createRoom({
+        inUse: ["twice", "three-times", "held"],
+        onPress: async (press) => {
+          ran.push(press);
+          return "done";
+        },
+      });
+      for (const times of [[100], [1_500], [100, 180, 100], [100, 150, 100, 150, 100]]) {
+        await room.presses(100, 800);
+        assert.equal(room.light(), "listening");
+        await room.presses(...times, 900);
+        assert.deepEqual([room.light(), ran], ["off", []], String(times));
+      }
+      // Also if he says so himself in the middle of one.
+      await room.presses(100, 800);
+      room.sockets
+        .at(-1)!
+        .inject(JSON.stringify({ type: "button.pressed", number: 1, press: "twice" }));
+      await room.pass(100);
+      assert.deepEqual(ran, []);
+      assert.equal(room.messages("button.answered").at(-1)?.message.result, "failed");
+      assert.equal(room.light(), "listening");
+      room.client.dispose();
+    },
+  ],
+  [
+    "the same number runs once, and gets the same answer again",
+    async () => {
+      let runs = 0;
+      const answer = Promise.withResolvers<PressOutcome>();
+      const room = createRoom({
+        onPress: () => {
+          runs += 1;
+          return answer.promise;
+        },
+      });
+      room.client.connect();
+      await room.settle();
+      const press = (number: number) =>
+        room.sockets[0]!.inject(JSON.stringify({ type: "button.pressed", number, press: "twice" }));
+      press(1);
+      press(1);
+      await room.settle();
+      answer.resolve("done");
+      await room.settle();
+      press(1);
+      await room.settle();
+      assert.equal(runs, 1);
+      assert.deepEqual(
+        room.messages("button.answered").map(({ message }) => [message.number, message.result]),
+        [1, 1, 1].map((number) => [number, "done"]),
+      );
+      room.client.dispose();
+    },
+  ],
+  [
+    "only what's in use counts: without three, two are clear at once, and without two, they do nothing",
+    async () => {
+      const room = createRoom({ inUse: ["twice"], onPress: async () => "done" });
+      await room.presses(100, 180, 100);
+      assert.equal(room.messages("button.answered").length + room.pressed.length > 0, true);
+      room.client.dispose();
+      const other = createRoom({ inUse: ["three-times"], onPress: async () => "done" });
+      await other.presses(100, 180, 100, 700);
+      assert.deepEqual([other.pressed, other.light(), other.capturing()], [[], "off", false]);
+      other.client.dispose();
+      // As before, for somebody without any: the second press ends what the first one has begun, and a long one is one press.
+      const older = createRoom({ onPress: async () => "done" });
+      await older.presses(100, 200, 100, 700);
+      assert.deepEqual([older.pressed, older.light()], [[], "off"]);
+      await older.presses(2_000, 200);
+      assert.equal(older.light(), "listening");
+      older.client.dispose();
+    },
+  ],
+  [
+    "a press that doesn't get through fails without a sound, and never comes later",
+    async () => {
+      const ran: Press[] = [];
+      const inUse: readonly Press[] = ["twice"];
+      const onPress = async (press: Press) => {
+        ran.push(press);
+        return "done" as const;
+      };
+      const gone = createRoom({ inUse, onPress, status: 503 });
+      await gone.presses(100, 180, 100, 700);
+      assert.deepEqual([gone.pressed, gone.sounds, gone.light()], [["failed"], [], "off"]);
+
+      const lost = createRoom({ inUse, onPress });
+      lost.client.connect();
+      await lost.pass(100);
+      lost.online(false);
+      await lost.presses(100, 180, 100);
+      lost.sockets[0]!.cut();
+      lost.online(true);
+      await lost.pass(1_000);
+      assert.deepEqual([lost.pressed, ran], [["failed"], []]);
+      await lost.presses(100, 180, 100, 100);
+      assert.deepEqual([lost.pressed, ran], [["failed", "done"], ["twice"]]);
+
+      const older = createRoom({ inUse });
+      await older.presses(100, 180, 100, 700);
+      assert.deepEqual([older.pressed, older.problem()], [["failed"], "update-companion"]);
+      assert.ok(older.wire.every(({ message }) => message.type !== "button.pressed"));
+
+      const slow = createRoom({ inUse, onPress: () => new Promise(() => undefined) });
+      await slow.presses(100, 180, 100, 17_000);
+      assert.deepEqual(slow.pressed, ["failed"]);
+      for (const room of [gone, lost, older, slow]) room.client.dispose();
+    },
+  ],
+  [
+    "a single press that fails right away still says so, once it's clear that it was only one",
+    async () => {
+      const room = createRoom({
+        inUse: ["twice"],
+        onPress: async () => "done",
+        permission: "microphone-denied",
+      });
+      await room.presses(100, 200);
+      assert.deepEqual(room.sounds, []);
+      await room.pass(400);
+      assert.deepEqual(room.sounds, ["failure"]);
+      room.client.dispose();
+    },
+  ],
+  [
+    "a press with a sentence opens a conversation that begins with it, and only once",
+    async () => {
+      const room = createRoom({
+        inUse: ["twice"],
+        onPress: async () => ({ asks: "Will it rain today?" }),
+      });
+      await room.presses(100, 180, 100, 300);
+      assert.deepEqual([room.light(), room.pressed], ["listening", []]);
+      assert.deepEqual(room.asked, [undefined, "Will it rain today?"]);
+      const starts = room.wire.filter(({ message }) => message.type === "conversation.start");
+      assert.deepEqual(
+        starts.map(({ message }) => message.press),
+        [undefined, 1],
+      );
+      await room.presses(100, 800);
+      await room.presses(100, 800);
+      assert.deepEqual(room.asked.slice(2), [undefined], "the next talk is a usual one");
+      await room.presses(100, 800);
+      // Nobody can start one for a press that he hasn't been told to.
+      room.sockets
+        .at(-1)!
+        .inject(JSON.stringify({ type: "conversation.start", generation: 4, press: 1 }));
+      await room.settle();
+      assert.equal(room.messages("error").at(-1)?.message.code, "conversation-order");
       room.client.dispose();
     },
   ],

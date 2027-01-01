@@ -1,5 +1,7 @@
+import type { Press } from "../press.ts";
+
 // What the software's page shows while somebody adds a Boopler. A browser loads this file, too, so it
-// imports nothing.
+// imports only types.
 
 export type Adding =
   // Nobody is there yet. The page asks for the press right away, because he sleeps until somebody
@@ -63,6 +65,8 @@ export type DeviceSettings = {
   readonly offAfterSeconds: number;
   // How much quieter he gets as soon as somebody talks over him. 0 means not at all.
   readonly quieterDb: number;
+  // The presses that somebody has put something on. He doesn't hear what. Missing from an older program.
+  readonly shortcuts?: readonly Press[];
 };
 
 // What he tells about himself. Everything is missing until he has said it.

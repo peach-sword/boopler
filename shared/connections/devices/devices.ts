@@ -76,6 +76,7 @@ export const numbersOf = ({ attributes }: Node) =>
 export const openDevices = async ({
   folder,
   howCareful = () => "careful",
+  howCarefulNow = howCareful,
   onNews,
   log,
   searchSeconds = 30,
@@ -85,6 +86,8 @@ export const openDevices = async ({
 }: DevicesOptions & {
   readonly folder: string;
   readonly howCareful?: ReadHowCareful;
+  /** The same for one order. A press can't say anything, so he's more careful then. */
+  readonly howCarefulNow?: ReadHowCareful;
   readonly shellys?: ShellysOptions | undefined;
   readonly tvs?: TvsOptions | undefined;
   readonly onNews: () => void;
@@ -111,7 +114,7 @@ export const openDevices = async ({
         ? translatorFor(args.node_id).ask(what, args, asking)
         : server.ask(what, args, asking),
   };
-  const skills = deviceSkills(all, howCareful);
+  const skills = deviceSkills(all, howCarefulNow);
   /** What the AI gets for a connection. Each Shelly is a device of its own there, with its own name. */
   const devicesIn = (node: NodeId, name: string): readonly { node: NodeId; name: string }[] =>
     isShelly(node)

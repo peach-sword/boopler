@@ -7,9 +7,10 @@ import {
   stays,
   wishesIn,
 } from "./devices/doors.ts";
-import { isRoom, isSame } from "./devices/plugs.ts";
+import { hasToRun, isRoom, isSame, saysLight } from "./devices/plugs.ts";
 import { isFields, movedBy, type AskHome } from "./home-scripts.ts";
 import type { Ability, Answer, OpenService } from "./service.ts";
+import type { Choice, PressProblem } from "./types.ts";
 
 /**
  * What he never moves in Home Assistant until somebody allows it on the page, in its own words. He listens to everybody who's near, also through
@@ -963,7 +964,7 @@ const canMove = ({ mayChange, name, schema }: Ability) => {
  * Somebody's own script, or an order that somebody has written in a file (`intent_script`). Until December 2026, Home Assistant called its tool
  * exactly like that, without anything in front.
  */
-const mayBeScript = ({ mayChange, name }: Ability) =>
+export const mayBeScript = ({ mayChange, name }: Ability) =>
   /^(?:intent_)?script__/.test(name) || (mayChange && !/__|^(?:Hass|Get)/.test(name));
 
 /**
@@ -1067,6 +1068,12 @@ const wouldMove = (what: string, { words }: Never) =>
 
 const notKnown = (why: string, once: string) =>
   `Nothing has happened, and that's on purpose: ${why}, and it could open a door. Say that in one friendly sentence, and in a second one what helps: once somebody allows doors ${onThePage}, or ${once}, he can do that.`;
+
+/** Why an order didn't go out, for the page. */
+export const whyNotOnPress = (text: string): PressProblem["why"] => {
+  if (text.startsWith(onPurpose)) return "door";
+  return text.includes("it could open a door") ? "unseen" : "failed";
+};
 
 /** A script can move anything. So he looks into it each time, as long as there's something in this home that he never moves. */
 const whyNoScript = async (
@@ -1609,6 +1616,37 @@ const usable: ReadonlySet<unknown> = new Set([
   "valve",
   "water_heater",
 ]);
+/** What goes on a press. With heating or a machine, a cushion could do harm, and nobody would notice. */
+const onPress: Readonly<Record<string, Choice["kind"]>> = {
+  cover: "blinds",
+  fan: "device",
+  humidifier: "device",
+  input_boolean: "device",
+  light: "light",
+  scene: "scene",
+  switch: "device",
+  todo: "list",
+};
+/** Everything at home that can go on a press, and how it is right now. What can be a door, or has to run all the time, isn't in there. */
+export const harmlessIn = (text: string) => {
+  const found = (thingsIn(text) ?? []).flatMap((one) => {
+    const domain = plain(one.domain);
+    const kind = onPress[domain];
+    const name = String(one.names).split(", ")[0]!;
+    // A cover can be a door without saying so.
+    const mayBeDoor =
+      isShut(one) ||
+      (kind === "scene" && saysDoor(name)) ||
+      (kind === "blinds" && !plain(one.attributes?.device_class));
+    // "Aquarium light" is only a lamp.
+    const names = String(one.names);
+    const mustRun = hasToRun(names) && !(kind === "light" && saysLight(names));
+    if (!kind || mayBeDoor || mustRun) return [];
+    const area = one.areas === undefined ? undefined : String(one.areas).split(", ")[0]!;
+    return [{ name, domain, kind, area, isOn: /^(?:on|open|opening)$/.test(plain(one.state)) }];
+  });
+  return [...new Map(found.map((one) => [`${one.domain} ${one.area} ${one.name}`, one])).values()];
+};
 /** That's about 400 things, and so far it's measured: see "The names of everything at home" in the README. In a larger home, he asks after a wish. */
 const mostLetters = 13_000;
 const lookMs = 5_000;

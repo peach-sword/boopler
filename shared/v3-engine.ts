@@ -50,7 +50,14 @@ export type VoiceConversation = {
 
 export type VoiceConnection = {
   readonly open: (
-    identity: { readonly conversationId: string; readonly generation: number },
+    identity: {
+      readonly conversationId: string;
+      readonly generation: number;
+      // What the person has put on a press. He answers it first, as if they had just said it.
+      readonly asks?: string;
+      // Until then, another press can still follow, and then nobody wanted to talk. Everything free may begin before.
+      readonly sure?: Promise<void>;
+    },
     events: ConversationEvents,
   ) => VoiceConversation;
   readonly close: () => Promise<void>;

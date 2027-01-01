@@ -60,6 +60,10 @@ export const noBackend =
 // allow a change. The host checks afterwards that they were really said and played.
 export const sayMark = "[SAY]";
 
+// For a message that nobody has said aloud in this session: it was said before a restart, or it's on a press.
+export const answerPrompt =
+  "Answer the person's message above briefly in their language, or delegate if it needs a tool. Do not mention a restart.";
+
 // For a conversation whose delegated work the app's own backend does.
 export const appBackend = (tools: readonly Ability[] = []) =>
   [

@@ -7,6 +7,7 @@ import {
   isConversationId,
   isRevision,
 } from "./v2-protocol.ts";
+import { isPress, pressResults, type Press, type PressResult } from "./press.ts";
 
 // The wire contract of protocol/puck-protocol-v3.md: one tap opens a conversation, sound flows both
 // ways at once, and neither side ever says that a question is over.
@@ -114,7 +115,12 @@ export type V3ClientMessage =
       readonly type: "conversation.start";
       readonly generation: number;
       readonly inactivitySeconds?: number;
+      // The number of the press that was answered with "talk".
+      readonly press?: number;
+      // Another press may follow, and then nobody wanted to talk. So nothing that costs something begins before "conversation.sure".
+      readonly waits?: true;
     }
+  | { readonly type: "conversation.sure"; readonly generation: number }
   | {
       readonly type: "conversation.close";
       readonly generation: number;
@@ -127,7 +133,8 @@ export type V3ClientMessage =
       readonly throughSequence: number;
       readonly playedSequence: number;
     }
-  | { readonly type: "device.status"; readonly status: DeviceStatus };
+  | { readonly type: "device.status"; readonly status: DeviceStatus }
+  | { readonly type: "button.pressed"; readonly number: number; readonly press: Press };
 
 export type ConversationMetrics = {
   readonly openMs: number;
@@ -154,6 +161,8 @@ export type V3ServerMessage =
       readonly countsInterruptions?: true;
       // This companion wants to hear device.status. An older one would refuse it.
       readonly takesStatus?: true;
+      // This companion knows what people have put on two presses, three, or a long one.
+      readonly takesPresses?: true;
       readonly inactivity: {
         readonly defaultSeconds: number;
         readonly minSeconds: number;
@@ -223,6 +232,11 @@ export type V3ServerMessage =
       readonly settings: Partial<DeviceSettings>;
       // What he shows for a moment, because somebody is looking at him right now.
       readonly show?: Show;
+    }
+  | {
+      readonly type: "button.answered";
+      readonly number: number;
+      readonly result: PressResult;
     };
 
 const record = (value: unknown): value is Record<string, unknown> =>
@@ -271,14 +285,31 @@ export const parseV3ClientMessage = (raw: string): ParsedClientMessage => {
     const status = readStatus(value.status);
     return status && hasOnly(value, ["type", "status"]) ? { type, status } : undefined;
   }
-  if (!isCounter(generation)) return undefined;
-  if (type === "conversation.start") {
-    if (!hasOnly(value, ["type", "generation"], ["inactivitySeconds"])) return undefined;
-    if (!Object.hasOwn(value, "inactivitySeconds")) return { type, generation };
-    return isInactivitySeconds(value.inactivitySeconds)
-      ? { type, generation, inactivitySeconds: value.inactivitySeconds }
+  if (type === "button.pressed") {
+    const { number, press } = value;
+    return isCounter(number) && isPress(press) && hasOnly(value, ["type", "number", "press"])
+      ? { type, number, press }
       : undefined;
   }
+  if (!isCounter(generation)) return undefined;
+  if (type === "conversation.start") {
+    if (!hasOnly(value, ["type", "generation"], ["inactivitySeconds", "press", "waits"]))
+      return undefined;
+    const { inactivitySeconds, press, waits } = value;
+    if (Object.hasOwn(value, "inactivitySeconds") && !isInactivitySeconds(inactivitySeconds))
+      return undefined;
+    if (Object.hasOwn(value, "press") && !isCounter(press)) return undefined;
+    if (Object.hasOwn(value, "waits") && waits !== true) return undefined;
+    return {
+      type,
+      generation,
+      ...(isInactivitySeconds(inactivitySeconds) ? { inactivitySeconds } : {}),
+      ...(isCounter(press) ? { press } : {}),
+      ...(waits === true ? { waits } : {}),
+    };
+  }
+  if (type === "conversation.sure")
+    return hasOnly(value, ["type", "generation"]) ? { type, generation } : undefined;
   if (type === "conversation.close") {
     const reason = clientCloseReasons.find((known) => known === value.reason);
     return reason && hasOnly(value, ["type", "generation", "reason"])
@@ -347,6 +378,7 @@ export const parseV3ServerMessage = (raw: string): V3ServerMessage | "unknown" |
       ...(isRevision(value.revision) ? { revision: value.revision } : {}),
       ...(value.countsInterruptions === true ? { countsInterruptions: true } : {}),
       ...(value.takesStatus === true ? { takesStatus: true } : {}),
+      ...(value.takesPresses === true ? { takesPresses: true } : {}),
       inactivity: { defaultSeconds, minSeconds, maxSeconds },
     };
   }
@@ -358,6 +390,11 @@ export const parseV3ServerMessage = (raw: string): V3ServerMessage | "unknown" |
       settings: readSettings(value.settings),
       ...(isShow(value.show) ? { show: value.show } : {}),
     };
+  if (type === "button.answered") {
+    // A result that this client doesn't know can't be a good one.
+    const result = pressResults.find((one) => one === value.result) ?? "failed";
+    return isCounter(value.number) ? { type, number: value.number, result } : undefined;
+  }
   const known = [
     "conversation.open",
     "input.ack",

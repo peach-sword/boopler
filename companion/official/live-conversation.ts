@@ -156,6 +156,8 @@ export type LiveOptions = {
   // What this session may spend, read at the moment it opens, or why it may not.
   readonly allowance: () => { readonly pico: bigint } | { readonly hold: string };
   readonly instructions?: string;
+  // The connection is made at once, and the session that costs something only begins after this.
+  readonly sure?: Promise<void> | undefined;
   readonly history?: readonly LiveMessage[];
   readonly events?: LiveEvents;
   readonly log?: (event: string, fields: Record<string, string | number | boolean>) => void;
@@ -192,6 +194,7 @@ export const openLiveConversation = ({
   allowance,
   instructions = liveInstructions(),
   history = [],
+  sure,
   events = {},
   log = () => undefined,
   limits: { startMs, finalizeMs } = liveLimits,
@@ -464,7 +467,7 @@ export const openLiveConversation = ({
 
   const connect = () => {
     socket = authorizedSocket(url, key);
-    socket.addEventListener("open", () => void onOpen());
+    socket.addEventListener("open", () => void (sure ? sure.then(onOpen) : onOpen()));
     socket.addEventListener("message", ({ data }) => onMessage(data));
     socket.addEventListener("error", (event) => {
       const status = handshakeStatus((event as ErrorEvent).message);

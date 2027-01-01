@@ -71,7 +71,7 @@ export const withConnections = (
     return {
       ...conversation,
       call: async (request, signal): Promise<ToolAnswer> => {
-        const { name, args, work, answers, heard, words } = request;
+        const { name, args, work, answers, heard, words, isPress } = request;
         const connection = connections.connectionOf(name);
         if (!connection) return conversation.call(request, signal);
         const why = whyNot(connection);
@@ -113,6 +113,7 @@ export const withConnections = (
             talk: conversation,
             lastAsked,
             ...(words ? { words } : {}),
+            ...(isPress ? { isPress } : {}),
           });
           // An answer can come with a second try. So it still counts when he asked before.
           const choices = [

@@ -17,6 +17,7 @@ import {
   type CloseReceipt,
   type ConversationEngine,
   type ConversationEvents,
+  type VoiceConnection,
   type VoiceConversation,
 } from "../v3-engine.ts";
 import type { ConversationObserver } from "../v3-parts.ts";
@@ -195,7 +196,7 @@ const createComputerVoiceConversation = (
     readonly credential?: string;
     readonly log: NonNullable<ComputerVoiceOptions["log"]>;
   },
-  { conversationId, generation }: { readonly conversationId: string; readonly generation: number },
+  { asks, conversationId, generation, sure }: Parameters<VoiceConnection["open"]>[0],
   events: ConversationEvents,
 ): VoiceConversation => {
   const { account, ai, ears, memory, mouth, toolHub, asksEarly = true } = options;
@@ -268,6 +269,7 @@ const createComputerVoiceConversation = (
     ...(options.credential === undefined ? {} : { credential: options.credential }),
     conversationId,
     generation,
+    ...(asks === undefined ? {} : { asks }),
     events: {
       ...events,
       audio: (pcm16, source) => {
@@ -746,6 +748,13 @@ const createComputerVoiceConversation = (
       const isKept = await core.checkMemory();
       signal.throwIfAborted();
       if (!isKept) throw new ConversationError("internal", "the memory was cleared");
+      // Some AIs cost something as soon as they get to read what he knows.
+      if (sure) {
+        const stopped = Promise.withResolvers<void>();
+        signal.addEventListener("abort", () => stopped.resolve(), { once: true });
+        await Promise.race([sure, stopped.promise]);
+        signal.throwIfAborted();
+      }
       told = date();
       today = [
         { role: "developer", text: [whatDay(told), placeForWork(where())].join(" ").trim() },
@@ -771,6 +780,8 @@ const createComputerVoiceConversation = (
       });
       isOpen = true;
       core.begin();
+      // Somebody has put it on a press, so nobody has to say it.
+      if (asks !== undefined) settle(asks, asks, now(), false);
       core.log("conversation-open", {
         tools: definitionsFor(options).length,
         memoryItems: saved.items.length,

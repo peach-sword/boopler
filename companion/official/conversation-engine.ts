@@ -13,6 +13,7 @@ import {
   type CloseReceipt,
   type ConversationEngine,
   type ConversationEvents,
+  type VoiceConnection,
   type VoiceConversation,
 } from "../../shared/v3-engine.ts";
 import type { ConversationObserver } from "../../shared/v3-parts.ts";
@@ -31,8 +32,10 @@ import {
   type LiveOptions,
 } from "./live-conversation.ts";
 import {
+  answerPrompt,
   appBackend,
   connectionFor,
+  historyFits,
   liveInstructions,
   liveModel,
   sayMark,
@@ -83,8 +86,6 @@ const maxSpokenChars = 1_200;
 const speakingNowMs = 400;
 const noticeMs = 6_000;
 const retryWorkId = "content-filter-retry";
-const retryPrompt =
-  "Answer the person's message above briefly in their language, or delegate if it needs a tool. Do not mention a restart.";
 
 const framesOf = (chunker: ReturnType<typeof createPcmFrameChunker>, pcm16: Uint8Array) =>
   Array.from({ length: Math.ceil(pcm16.byteLength / streamLimits.frameBytes) }, (_, index) =>
@@ -136,7 +137,7 @@ const createOfficialConversation = (
     // Keeps the companion's cleanup waiting for the final usage after the gateway went on.
     readonly track: (work: Promise<unknown>) => void;
   },
-  { conversationId, generation }: { readonly conversationId: string; readonly generation: number },
+  { asks, conversationId, generation, sure }: Parameters<VoiceConnection["open"]>[0],
   events: ConversationEvents,
 ): VoiceConversation => {
   const { endpoint, store, account, toolHub, memory, payers, track } = options;
@@ -193,6 +194,7 @@ const createOfficialConversation = (
     ...(options.credential === undefined ? {} : { credential: options.credential }),
     conversationId,
     generation,
+    ...(asks === undefined ? {} : { asks }),
     events,
     ...(paidHub === undefined ? {} : { toolHub: paidHub }),
     ...(memory === undefined ? {} : { memory }),
@@ -282,6 +284,14 @@ const createOfficialConversation = (
     if (core.isTaking()) fail("content-filtered", fault.code, fault.detail);
   };
 
+  /** With what somebody has put on a press at the end. If all of it is too much, the oldest notes go. */
+  const withAsked = (history: readonly StartupItem[]): readonly StartupItem[] => {
+    if (asks === undefined) return history;
+    let all: readonly StartupItem[] = [...history, { role: "user", text: asks }];
+    while (all.length > 1 && !historyFits(all)) all = all.slice(1);
+    return all;
+  };
+
   const startSession = (
     sessionConversation: string,
     history: readonly StartupItem[],
@@ -296,6 +306,7 @@ const createOfficialConversation = (
       allowance: options.allowance,
       instructions: liveInstructions(appBackend(tools()), own, place()),
       history,
+      sure,
       ...(options.limits === undefined ? {} : { limits: options.limits }),
       log: (event, fields) => options.log(event, { conversationId, generation, ...fields }),
       events: {
@@ -379,7 +390,7 @@ const createOfficialConversation = (
       }
       if (lifetime.signal.aborted || !core.isTaking() || live !== next) return;
       core.log("content-filter-restarted", { pending: pending.kind });
-      if (pending.kind === "answer") next.update("commentary", retryPrompt);
+      if (pending.kind === "answer") next.update("commentary", answerPrompt);
       else
         say(
           (pending.kind === "changed" ? hostWords.restartedChanged : hostWords.sayAgain)[
@@ -405,7 +416,7 @@ const createOfficialConversation = (
       loadedStretch = saved.stretch;
       remembered = saved.items;
       let memoryState = saved.state;
-      let session = startSession(conversationId, saved.items);
+      let session = startSession(conversationId, withAsked(saved.items));
       openingSession = session;
       let reported;
       try {
@@ -422,7 +433,7 @@ const createOfficialConversation = (
           remembered = [];
           memoryState = "fresh";
           core.log("content-filter-restarted", { pending: "startup" });
-          session = startSession(`${conversationId}:retry`, []);
+          session = startSession(`${conversationId}:retry`, withAsked([]));
           openingSession = session;
           ({ reported } = await session.ready);
         } else {
@@ -434,6 +445,11 @@ const createOfficialConversation = (
       signal.throwIfAborted();
       isOpen = true;
       core.begin();
+      if (asks !== undefined) {
+        parts.piece("user", asks);
+        parts.end();
+        session.update("commentary", answerPrompt);
+      }
       core.log("conversation-open", {
         requestedModel: liveModel,
         reportedModel: reported.model,

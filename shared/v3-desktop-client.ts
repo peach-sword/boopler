@@ -30,7 +30,7 @@ export type HeardFrame = { readonly at: number; readonly pcm16: Uint8Array };
 
 export type DesktopClientOptions = Pick<
   ConversationClientDeps<PairedCompanion>,
-  "onReady" | "onSettings" | "status" | "onLowBatteryBlink" | "refused"
+  "onReady" | "onSettings" | "status" | "onLowBatteryBlink" | "onPressed" | "refused"
 > & {
   // Where it belongs. A function when that can change, such as with a new address.
   readonly companion: PairedCompanion | (() => PairedCompanion | undefined);
@@ -168,6 +168,7 @@ export const openDesktopClient = ({
     ...(on.onSettings ? { onSettings: on.onSettings } : {}),
     ...(on.status ? { status: on.status } : {}),
     ...(on.onLowBatteryBlink ? { onLowBatteryBlink: on.onLowBatteryBlink } : {}),
+    ...(on.onPressed ? { onPressed: on.onPressed } : {}),
     ...(on.refused ? { refused: on.refused } : {}),
   });
 

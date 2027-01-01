@@ -4,11 +4,16 @@ import type {
   HowCareful,
 } from "../../shared/connections/how-careful.ts";
 import type {
+  Choice,
   Connecting,
   Connection,
   ConnectionAction,
+  PressProblem,
+  PressThing,
+  PressTo,
   Service,
 } from "../../shared/connections/types.ts";
+import type { presses as sharedPresses, Press } from "../../shared/press.ts";
 import type {
   lowBatteryBlink as sharedLowBatteryBlink,
   lowBatteryPercent as sharedLowBatteryPercent,
@@ -17,7 +22,17 @@ import type {
 import type { Why } from "../../shared/text-ais/local/here.ts";
 import type { FailureCode } from "../../shared/v3-protocol.ts";
 
-export type { Adding, Connecting, Connection, HowCareful };
+export type {
+  Adding,
+  Choice,
+  Connecting,
+  Connection,
+  HowCareful,
+  Press,
+  PressProblem,
+  PressThing,
+  PressTo,
+};
 
 /** How far it is with a new one, and how often he has shown his color. It's 0 when he doesn't, because nobody has looked for a while. */
 export type NewOne = Adding & { glow: number };
@@ -151,7 +166,19 @@ export interface Boopler {
   lowBatteryBlink?: number | undefined;
   /** Missing if nobody has given him one. */
   picture?: OwnPicture | undefined;
+  shortcuts: Shortcuts;
 }
+
+/** What people have put on two presses, three, and a long one. One press always talks to the AI. */
+export type Shortcuts = Partial<Record<Press, Shortcut>>;
+export type Shortcut =
+  /** At the same time, such as all lamps off and the blinds down. */
+  | { do: "home"; things: PressThing[] }
+  /** One thing for one list. */
+  | { do: "add"; list: Pick<Choice, "id" | "name">; item: string }
+  /** He answers it aloud, as if somebody had just said it. */
+  | { do: "ask"; says: string };
+export const presses = ["twice", "three-times", "held"] as const satisfies typeof sharedPresses;
 
 /** People's own picture, such as a photo of the place where he really is. He hangs in it instead of in one of our rooms. */
 export interface OwnPicture {
@@ -445,7 +472,13 @@ export const howCareful = [
 export const languages = ["en", "de"] as const;
 export type Language = (typeof languages)[number];
 
-export const limits = { name: 40, instructions: 2_000 } as const;
+export const limits = {
+  name: 40,
+  instructions: 2_000,
+  item: 80,
+  says: 300,
+  things: 20,
+} as const;
 
 /** What people can do on the page. */
 export type Action =
@@ -463,6 +496,13 @@ export type Action =
   /** In his own picture. He hangs in it until somebody picks a room again. */
   | { do: "place"; id: Boopler["id"]; spot: Spot }
   | { do: "remove"; id: Boopler["id"] }
+  /** What he could do for a press right now. The answer has it. */
+  | { do: "find-choices"; id: Boopler["id"] }
+  /** Whether a scene would also move a door, before somebody puts it on a press. */
+  | { do: "look-into"; id: Boopler["id"]; choice: Choice["id"] }
+  /** `null` takes it off. */
+  | { do: "set-shortcut"; id: Boopler["id"]; press: Press; shortcut: Shortcut | null }
+  | { do: "try-shortcut"; id: Boopler["id"]; press: Press }
   /** "Later", or "Done" once he has heard it. */
   | { do: "close-farewell"; id: Boopler["id"] }
   | { do: "forget-said"; id?: string }
@@ -497,7 +537,15 @@ export type Action =
   | { do: "set"; settings: Partial<Settings> };
 
 /** What came of it. The page has the words for each reason. */
-export type Answer = { ok: true; models?: string[] } | { ok: false; why: Refusal };
+export type Answer =
+  | {
+      ok: true;
+      models?: string[];
+      choices?: Choice[];
+      /** What people should know about a scene before they put it on a press. */
+      note?: "door" | "unseen";
+    }
+  | { ok: false; why: Refusal; problems?: PressProblem[] };
 
 export type Refusal =
   | "not-allowed"
@@ -510,6 +558,10 @@ export type Refusal =
   | "key-store"
   | "address-wrong"
   | "elsewhere"
+  | "shortcut-door"
+  | "shortcut-unseen"
+  | "shortcut-gone"
+  | "shortcut-failed"
   | "picture-format"
   | "picture-unreadable"
   | "picture-too-large"

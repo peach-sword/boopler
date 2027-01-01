@@ -21,7 +21,7 @@ import {
   whyAlone,
   whyLeft,
 } from "./plans.ts";
-import { isAskedIn, isNamedIn, isYes } from "./plugs.ts";
+import { hasToRun, isAskedIn, isNamedIn, isYes } from "./plugs.ts";
 import { Explained, NoAnswer, type Node, type NodeId, type Speaks } from "./program.ts";
 import type { Step, Wish } from "./steps.ts";
 import { cut, stateOf, thingsIn, withOwnNames, type Thing } from "./things.ts";
@@ -38,6 +38,14 @@ export type Row = {
 };
 type Mine = Thing & { readonly called: string; readonly row: Row; readonly canChange: boolean };
 
+/** A wall switch is mostly for a lamp. */
+const kindsOnPress: Partial<Record<DeviceKind, "light" | "device" | "blinds">> = {
+  lamp: "light",
+  switch: "light",
+  plug: "device",
+  tv: "device",
+  blinds: "blinds",
+};
 const freshMs = 2_000;
 const mostPaths = 9;
 const mostAtOnce = 5;
@@ -739,6 +747,20 @@ export const deviceSkills = (server: Speaks, howCareful: ReadHowCareful = () => 
         ...(things.length ? [lookAt(things)] : []),
         ...(some.length ? [changeSome(some, howCareful(), isAllowed)] : []),
       ];
+    },
+    /** What can go on a press. Two with nearly the same name can't, because nobody is there whom he could ask which one it is. */
+    onPress: (rows: readonly Row[], boopler: string) => {
+      const all = changeable(thingsFor(rows)).filter((one) => mayUse(one, boopler));
+      return all.flatMap((one) => {
+        const { kind, name, node, part, whole } = one;
+        const its = kindsOnPress[kind];
+        const isHarmless =
+          its &&
+          !hasToRun(whole) &&
+          !isRisky(one, undefined, isAllowed(node)) &&
+          !twinsOf(one, all).length;
+        return isHarmless ? [{ id: `${node}|${part}`, name, kind: its }] : [];
+      });
     },
     call: async (
       rows: readonly Row[],

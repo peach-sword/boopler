@@ -1,0 +1,368 @@
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { startStandIn } from "../../shared/connections/stand-in.ts";
+import { hostClock } from "../../shared/clock.ts";
+import { addDevice, changeDevices, checkProfileDir, newCredential } from "../../shared/pairing.ts";
+import { createPresses, type Press } from "../../shared/press.ts";
+import { openDesktopClient } from "../../shared/v3-desktop-client.ts";
+import type { Choice, PressThing, Shortcut } from "../app/state.ts";
+import { openProgram, type Program } from "./program.ts";
+
+/*
+ * The whole way from a finger to a lamp: the software itself with its encrypted connection, a made-up Home Assistant, and two Booplers
+ * that press like the test app.
+ */
+const folder = await mkdtemp(join(process.env.TMPDIR ?? tmpdir(), "boopler-shortcuts-check-"));
+const home = startStandIn("home");
+home.things.push(
+  { names: "Blind, Rollladen", area: "Living room", domain: "cover", kind: "blind", state: "open" },
+  { names: "Garage", domain: "cover", kind: "garage", state: "closed" },
+  { names: "Front door", domain: "lock", state: "locked" },
+  { names: "Freezer", domain: "switch", state: "on" },
+  { names: "Heating", domain: "climate", state: "heat" },
+  { names: "Gate opener", domain: "switch", state: "off" },
+  { names: "Coffee machine", area: "Kitchen", domain: "switch", state: "off" },
+  { names: "Dinner", domain: "scene", state: "", holds: ["light.ceiling_lamp"] },
+  { names: "Arriving", domain: "scene", state: "", holds: ["cover.garage"] },
+  { names: "From an app", domain: "scene", state: "", maker: "tuya" },
+);
+home.scripts.push(
+  {
+    id: "movie_night",
+    alias: "Filmabend für alle",
+    sequence: [{ action: "light.turn_off", target: { entity_id: "light.ceiling_lamp" } }],
+  },
+  {
+    id: "come_home",
+    alias: "Come home",
+    sequence: [{ action: "cover.open_cover", target: { entity_id: "cover.garage" } }],
+  },
+);
+
+const logs: { event: string; fields: Record<string, unknown> }[] = [];
+const open = (port = 0) =>
+  openProgram({
+    profileDir: folder,
+    port,
+    isLocal: true,
+    backTo: "http://127.0.0.1:9000/connected",
+    log: (event, fields) => logs.push({ event, fields }),
+  });
+const paths = await checkProfileDir(folder);
+const tokens = new Map<string, string>();
+for (const name of ["Kitchen", "Office"]) {
+  let token = newCredential();
+  await changeDevices(paths, (devices) =>
+    addDevice(devices, name, token, new Date().toISOString()),
+  );
+  tokens.set(name, token);
+}
+let program: Program = await open();
+const idOf = (room: string) => program.state().booplers.find((one) => one.room === room)!.id;
+const [kitchen, office] = [idOf("kitchen"), idOf("office")];
+
+/** One of them, with a finger on his button. */
+async function boopler(name: string) {
+  let inUse: readonly Press[] = [];
+  let results: string[] = [];
+  let sounds: string[] = [];
+  let client = openDesktopClient({
+    companion: {
+      url: `https://127.0.0.1:${program.port()}`,
+      token: tokens.get(name)!,
+      ca: await Bun.file(paths.ca).text(),
+    },
+    captions: true,
+    onSettings: ({ shortcuts = inUse }) => (inUse = shortcuts),
+    onPressed: (result) => results.push(result),
+    onSound: (kind) => sounds.push(kind),
+    onCaption: (role, text) => said.push(`${role}: ${text}`),
+  });
+  let said: string[] = [];
+  let finger = createPresses({ clock: hostClock, inUse: () => inUse, talks: client });
+  client.connect();
+  await client.until(client.isConnected, 3_000);
+  let down = async (ms: number) => {
+    finger.down();
+    await Bun.sleep(ms);
+    finger.up();
+  };
+  return {
+    client,
+    results,
+    said,
+    sounds,
+    inUse: () => inUse,
+    async press(press: Press) {
+      let before = results.length;
+      if (press === "held") await down(1_200);
+      for (
+        let count = press === "twice" ? 2 : press === "three-times" ? 3 : 0;
+        count > 0;
+        count -= 1
+      ) {
+        await down(60);
+        if (count > 1) await Bun.sleep(160);
+      }
+      await client.until(() => results.length > before, 5_000);
+      // Whatever follows right away would still belong to this one.
+      await Bun.sleep(450);
+      return results.at(-1);
+    },
+    async pressOnce() {
+      await down(60);
+    },
+  };
+}
+
+const lamp = (name: string) => home.lamps.find((one) => one.name === name)!;
+const thing = (name: string) => home.things.find((one) => one.names.startsWith(name))!;
+let choices: Choice[] = [];
+const choose = (name: string, to: PressThing["to"] = "on"): PressThing => {
+  let its = choices.find((one) => one.name === name);
+  assert.ok(its, `${name} isn't there`);
+  return { ...its, to };
+};
+const put = (id: string, press: Press, shortcut: Shortcut | null) =>
+  program.do({ do: "set-shortcut", id, press, shortcut });
+
+const checks: Readonly<Record<string, () => Promise<void>>> = {
+  "Home Assistant gets connected, and only harmless things are in the list": async () => {
+    await program.do({ do: "connect", service: "home-assistant", address: home.address });
+    let step: ReturnType<Program["state"]>["connecting"] = null;
+    for (let tries = 0; tries < 100 && step?.step !== "sign-in"; tries += 1) {
+      await Bun.sleep(20);
+      step = program.state().connecting;
+    }
+    assert.equal(step?.step, "sign-in");
+    let page = await fetch((step as { url: string }).url);
+    let [, yes] = /<a href="([^"]+)">Allow</.exec(await page.text())!;
+    let back = await fetch(new URL(yes!, page.url), { redirect: "manual" });
+    assert.ok(await program.finishConnecting(back.headers.get("location")!));
+    let answer = await program.do({ do: "find-choices", id: kitchen });
+    assert.ok(answer.ok);
+    choices = answer.choices!;
+    assert.deepEqual(
+      choices.map(({ kind, name, room }) => [kind, name, room ?? ""].join("|")).toSorted(),
+      [
+        "blinds|Blind|Living room",
+        "device|Coffee machine|Kitchen",
+        "light|Bedside lamp|Bedroom",
+        "light|Ceiling lamp|Living room",
+        "light|Kitchen lamp|Kitchen",
+        "light|Reading lamp|Living room",
+        "list|Shopping List|",
+        "scene|Arriving|",
+        "scene|Come home|",
+        "scene|Dinner|",
+        "scene|Filmabend für alle|",
+        "scene|From an app|",
+      ],
+    );
+  },
+  "a scene that moves a door, or that nobody can look into, isn't for a press": async () => {
+    let look = (name: string) =>
+      program.do({ do: "look-into", id: kitchen, choice: choose(name).id });
+    for (let name of ["Dinner", "Filmabend für alle", "Kitchen lamp"])
+      assert.deepEqual(await look(name), { ok: true }, name);
+    for (let name of ["Arriving", "Come home"])
+      assert.deepEqual(await look(name), { ok: false, why: "shortcut-door" }, name);
+    assert.deepEqual(await look("From an app"), { ok: false, why: "shortcut-unseen" });
+    assert.deepEqual(home.seen.scripts, [], "he only looks");
+    // From "relaxed" on, he starts all of them by voice, so a press does, too. But people hear what's in it.
+    await program.do({ do: "set", settings: { howCareful: "relaxed" } });
+    assert.deepEqual(await look("Come home"), { ok: true, note: "door" });
+    assert.deepEqual(await look("From an app"), { ok: true, note: "unseen" });
+    await program.do({ do: "set", settings: { howCareful: "careful" } });
+  },
+  "both have shortcuts of their own, and hear only which ones": async () => {
+    let things = [
+      choose("Ceiling lamp", "off"),
+      choose("Reading lamp", "off"),
+      choose("Blind", "off"),
+    ];
+    assert.ok((await put(kitchen, "twice", { do: "home", things })).ok);
+    let over = [choose("Ceiling lamp", "over"), choose("Reading lamp", "over")];
+    assert.ok((await put(office, "twice", { do: "home", things: over })).ok);
+    let list = choose("Shopping List");
+    assert.ok((await put(office, "held", { do: "add", list, item: " Coffee  beans " })).ok);
+    let [one, other] = [await boopler("Kitchen"), await boopler("Office")];
+    await one.client.until(() => one.inUse().length > 0 && other.inUse().length > 0, 2_000);
+    assert.deepEqual([one.inUse(), other.inUse()], [["twice"], ["twice", "held"]]);
+
+    lamp("Ceiling lamp").isOn = true;
+    assert.equal(await one.press("twice"), "done");
+    assert.deepEqual(
+      [lamp("Ceiling lamp").isOn, lamp("Reading lamp").isOn, thing("Blind").state],
+      [false, false, "closed"],
+    );
+    assert.equal(await other.press("twice"), "done");
+    assert.deepEqual([lamp("Ceiling lamp").isOn, lamp("Reading lamp").isOn], [true, true]);
+    // With only one of them on, all go off.
+    lamp("Reading lamp").isOn = false;
+    assert.equal(await other.press("twice"), "done");
+    assert.deepEqual([lamp("Ceiling lamp").isOn, lamp("Reading lamp").isOn], [false, false]);
+    assert.equal(await other.press("held"), "done");
+    assert.deepEqual(home.list.items, ["Coffee beans"]);
+    // Nothing is on that one for him.
+    assert.equal(thing("Blind").state, "closed");
+    assert.deepEqual([one.sounds, other.sounds], [[], []], "nobody wakes up");
+    assert.ok(program.state().booplers.every(({ light }) => light === "off"));
+    assert.equal(program.state().said.length, 0, "no conversation");
+    one.client.dispose();
+    other.client.dispose();
+  },
+  "what the first press of several begins never costs anything": async () => {
+    await Bun.sleep(500);
+    let { cost } = program.state().runsOn;
+    let file = (await Bun.file(join(folder, "usage.json")).json()) as { entries: unknown[] };
+    assert.deepEqual([cost.dollars, cost.isMore, file.entries], [0, false, []]);
+  },
+  "two presses right after each other are two, also if the home is slow": async () => {
+    let one = await boopler("Office");
+    await one.client.until(() => one.inUse().length > 0, 2_000);
+    home.now.waitMs = 300;
+    let before = lamp("Ceiling lamp").isOn;
+    let [a, b] = await Promise.all([
+      program.do({ do: "try-shortcut", id: office, press: "twice" }),
+      program.do({ do: "try-shortcut", id: office, press: "twice" }),
+    ]);
+    home.now.waitMs = 0;
+    assert.ok(a.ok && b.ok);
+    assert.equal(lamp("Ceiling lamp").isOn, before);
+    one.client.dispose();
+  },
+  "what isn't there any more fails, and the rest still happens": async () => {
+    lamp("Ceiling lamp").isOn = true;
+    let gone = {
+      id: choose("Kitchen lamp").id.replace("Kitchen lamp", "Old lamp"),
+      name: "Old lamp",
+    };
+    let things: PressThing[] = [
+      { ...gone, kind: "light", to: "on" },
+      choose("Ceiling lamp", "off"),
+    ];
+    await put(kitchen, "three-times", { do: "home", things });
+    assert.deepEqual(await program.do({ do: "try-shortcut", id: kitchen, press: "three-times" }), {
+      ok: false,
+      why: "shortcut-failed",
+      problems: [{ name: "Old lamp", why: "gone" }],
+    });
+    assert.equal(lamp("Ceiling lamp").isOn, false);
+  },
+  "nobody gets a door onto a press by writing to the program, at no level": async () => {
+    for (let howCareful of ["careful", "relaxed", "without-asking"] as const) {
+      await program.do({ do: "set", settings: { howCareful } });
+      for (let [name, domain] of [
+        ["Garage", "cover"],
+        ["Front door", "lock"],
+        ["Gate opener", "switch"],
+        ["Freezer", "switch"],
+        ["Heating", "climate"],
+      ]) {
+        let [service] = choices[0]!.id.split("|");
+        let id = `${service}|${domain}||${name}`;
+        let things: PressThing[] = [{ id, name: name!, kind: "device", to: "off" }];
+        await put(kitchen, "held", { do: "home", things });
+        let answer = await program.do({ do: "try-shortcut", id: kitchen, press: "held" });
+        assert.equal(answer.ok, false, `${name} at ${howCareful}`);
+      }
+    }
+    await program.do({ do: "set", settings: { howCareful: "careful" } });
+    await put(kitchen, "held", null);
+    let states = ["Garage", "Front door", "Gate opener", "Freezer", "Heating"].map(
+      (name) => thing(name).state,
+    );
+    assert.deepEqual(states, ["closed", "locked", "off", "on", "heat"]);
+  },
+  "a press in the middle of a talk ends it, and does nothing else": async () => {
+    let one = await boopler("Kitchen");
+    await one.client.until(() => one.inUse().length > 0, 2_000);
+    lamp("Ceiling lamp").isOn = true;
+    await one.pressOnce();
+    assert.ok(await one.client.until(() => one.client.view().light === "listening", 5_000));
+    await one.pressOnce();
+    await Bun.sleep(160);
+    await one.pressOnce();
+    await Bun.sleep(700);
+    assert.deepEqual([one.client.view().light, one.results], ["off", []]);
+    assert.equal(lamp("Ceiling lamp").isOn, true);
+    one.client.dispose();
+  },
+  "a sentence of one's own opens a talk that begins with it": async () => {
+    await put(kitchen, "held", { do: "ask", says: "Will it rain today?" });
+    let one = await boopler("Kitchen");
+    await one.client.until(() => one.inUse().includes("held"), 2_000);
+    void one.press("held");
+    assert.ok(await one.client.until(() => one.client.view().light === "listening", 6_000));
+    assert.ok(
+      await one.client.until(() => one.said.join("").includes("Will it rain today?"), 3_000),
+    );
+    one.client.tap();
+    await one.client.until(() => !one.client.busy(), 2_000);
+    one.client.dispose();
+  },
+  "everything is still there after a restart, and nothing of it runs again": async () => {
+    home.seen.orders.length = 0;
+    let port = program.port();
+    await program.close();
+    let one: Awaited<ReturnType<typeof boopler>>;
+    program = await open(port);
+    one = await boopler("Kitchen");
+    await one.client.until(() => one.inUse().length > 0, 2_000);
+    assert.deepEqual(one.inUse(), ["twice", "three-times", "held"]);
+    assert.deepEqual(home.seen.orders, []);
+    lamp("Ceiling lamp").isOn = true;
+    assert.equal(await one.press("twice"), "done");
+    assert.equal(lamp("Ceiling lamp").isOn, false);
+    // Somebody takes it off again while he's connected.
+    await put(kitchen, "twice", null);
+    await one.client.until(() => !one.inUse().includes("twice"), 2_000);
+    assert.deepEqual(one.inUse(), ["three-times", "held"]);
+
+    // Without the software, he fails, and it doesn't happen later.
+    await program.close();
+    assert.equal(await one.press("three-times"), "failed");
+    home.seen.orders.length = 0;
+    program = await open(port);
+    await Bun.sleep(500);
+    assert.deepEqual(home.seen.orders, []);
+    one.client.dispose();
+  },
+  "a strange file or a strange page can't put anything else on a press": async () => {
+    for (let strange of [
+      { do: "ask", says: "  " },
+      { do: "home", things: [] },
+      { do: "home", things: [{ id: "x", name: "y", kind: "lock", to: "off" }] },
+      { do: "add", list: { id: 1, name: "x" }, item: "y" },
+      { do: "open" },
+      "twice",
+    ])
+      assert.deepEqual(await put(kitchen, "twice", strange as unknown as Shortcut), {
+        ok: false,
+        why: "failed",
+      });
+    assert.equal((await put(kitchen, "once" as Press, { do: "ask", says: "Hi" })).ok, false);
+  },
+};
+
+let failed = 0;
+const [only] = Bun.argv.slice(2);
+for (let [name, run] of Object.entries(checks)) {
+  if (only && !name.includes(only) && !name.startsWith("Home Assistant gets")) continue;
+  try {
+    await run();
+    console.log(`PASS  ${name}`);
+  } catch (error) {
+    failed += 1;
+    console.log(`FAIL  ${name}\n${error instanceof Error ? error.stack : error}`);
+  }
+}
+await program.close();
+await home.stop();
+await rm(folder, { recursive: true, force: true });
+console.log(failed ? `${failed} failed` : "All shortcut checks passed");
+process.exit(failed ? 1 : 0);

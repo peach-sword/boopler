@@ -24,6 +24,7 @@ import {
   type V3ClientMessage,
   type V3ServerMessage,
 } from "./v3-protocol.ts";
+import { pressTimes, type Press } from "./press.ts";
 import { createThinking, type Thinking } from "./v3-thinking.ts";
 
 export type V3Transport = {
@@ -48,7 +49,11 @@ export type V3SessionOptions = {
   readonly onStatus?: (status: DeviceStatus) => void;
   // His ring turns in its second colour, or is back in the first one.
   readonly onThinking?: (isThinking: boolean) => void;
+  // Does what the person has put on this press. With a sentence, the device starts a conversation for it.
+  readonly onPress?: (press: Press) => Promise<PressOutcome>;
 };
+
+export type PressOutcome = "done" | "failed" | { readonly asks: string };
 
 const frameMs = 20;
 // Silence between two stretches of speech goes out for this long. Right before the next one only a short
@@ -62,6 +67,8 @@ const startReserveFrames = 200 / frameMs;
 const reserveFrames = 500 / frameMs;
 const pauseFrames = 80 / frameMs;
 const silence = new Uint8Array(v3Limits.frameBytes);
+// A press comes again only by mistake, and right away.
+const knownPresses = 8;
 
 // Added silence has no source: it belongs to no answer and counts for no timer.
 type Queued = {
@@ -79,6 +86,7 @@ type Conversation = {
   state: "opening" | "open" | "closing" | "retiring";
   openedAt?: number;
   voice?: VoiceConversation;
+  readonly sure?: PromiseWithResolvers<void>;
   timer?: InactivityTimer;
   readonly thinking: Thinking;
   readonly cancels: Set<() => void>;
@@ -135,6 +143,7 @@ export const createConversationSession = ({
   settings,
   onStatus,
   onThinking,
+  onPress,
 }: V3SessionOptions) => {
   const connectionId = crypto.randomUUID();
   const slog = (event: string, fields: V2LogFields = {}) =>
@@ -148,6 +157,10 @@ export const createConversationSession = ({
   let connection: ReturnType<ConversationEngine> | undefined;
   let cleanup: Promise<void> = Promise.resolve();
   let settled: Promise<void> | undefined;
+  let lastPress = 0;
+  const pressed = new Map<number, Promise<PressOutcome>>();
+  // What he has been told to start a conversation for.
+  let asking: { readonly press: number; readonly asks: string } | undefined;
 
   const send = (message: V3ServerMessage) => {
     if (closed) return;
@@ -496,8 +509,31 @@ export const createConversationSession = ({
     };
   };
 
+  // Each number runs once. In a conversation, a press only ends it, so nothing runs then either.
+  const receivePress = async (number: number, press: Press) => {
+    if (!current) watchIdle();
+    if (number > lastPress) {
+      lastPress = number;
+      const isTalking = current !== undefined && isLive(current);
+      const late = Promise.withResolvers<PressOutcome>();
+      const cancelLate = clock.schedule(pressTimes.runMs + 1_000, () => late.resolve("failed"));
+      const outcome = isTalking
+        ? Promise.resolve<PressOutcome>("failed")
+        : Promise.race([onPress!(press), late.promise]).catch(() => "failed" as const);
+      pressed.set(number, outcome);
+      pressed.delete(number - knownPresses);
+      void outcome.then(cancelLate);
+    }
+    const outcome = (await pressed.get(number)) ?? "failed";
+    const result = typeof outcome === "string" ? outcome : "talk";
+    if (typeof outcome !== "string") asking = { press: number, asks: outcome.asks };
+    slog("v3-press", { press, result });
+    send({ type: "button.answered", number, result });
+  };
+
   const start = async (
     message: Extract<V3ClientMessage, { readonly type: "conversation.start" }>,
+    asks: string | undefined,
   ) => {
     cancelIdle?.();
     lastGeneration = message.generation;
@@ -509,6 +545,7 @@ export const createConversationSession = ({
         settings?.()?.offAfterSeconds ??
         inactivityLimits.defaultSeconds,
       startedAt: clock.now(),
+      ...(message.waits ? { sure: Promise.withResolvers<void>() } : {}),
       state: "opening",
       thinking: createThinking({
         clock,
@@ -555,7 +592,12 @@ export const createConversationSession = ({
       await previous.catch(() => undefined);
       if (!isLive(conversation) || !connection) return;
       const voice = connection.open(
-        { conversationId: conversation.id, generation: conversation.generation },
+        {
+          conversationId: conversation.id,
+          generation: conversation.generation,
+          ...(asks === undefined ? {} : { asks }),
+          ...(conversation.sure ? { sure: conversation.sure.promise } : {}),
+        },
         eventsOf(conversation),
       );
       conversation.voice = voice;
@@ -658,6 +700,7 @@ export const createConversationSession = ({
         connectionId,
         ...(revision === undefined ? {} : { revision }),
         ...(onStatus === undefined ? {} : { takesStatus: true }),
+        ...(onPress === undefined ? {} : { takesPresses: true }),
         inactivity: inactivityLimits,
       });
       tellSettings();
@@ -669,9 +712,23 @@ export const createConversationSession = ({
       lastStatus = message.status;
       return onStatus?.(message.status);
     }
+    if (message.type === "button.pressed") {
+      if (!onPress) return refuse("bad-message");
+      void receivePress(message.number, message.press);
+      return;
+    }
     if (message.type === "conversation.start") {
-      if (current || message.generation !== lastGeneration + 1) return refuse("conversation-order");
-      void start(message);
+      const its = asking;
+      asking = undefined;
+      const isStrange = message.press !== undefined && message.press !== its?.press;
+      if (current || isStrange || message.generation !== lastGeneration + 1)
+        return refuse("conversation-order");
+      void start(message, message.press === undefined ? undefined : its?.asks);
+      return;
+    }
+    if (message.type === "conversation.sure") {
+      if (message.generation > lastGeneration) return refuse("conversation-order");
+      if (current?.generation === message.generation) current.sure?.resolve();
       return;
     }
     if (message.type === "conversation.close") {

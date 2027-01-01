@@ -1,6 +1,7 @@
 import { v3PairingPath } from "./adding/messages.ts";
 import type { DeviceSettings, DeviceStatus, Show } from "./adding/steps.ts";
 import type { MonotonicClock } from "./clock.ts";
+import { pressTimes, type Press } from "./press.ts";
 import { isLowBattery, puckLightOf, type PuckLight } from "./puck-light.ts";
 import {
   decodeSpeakerFrame,
@@ -95,7 +96,9 @@ export type ClientTrace =
   | "warning-reset"
   | "closing"
   | "ended"
-  | "retired";
+  | "retired"
+  | "pressed"
+  | "press-answered";
 
 export type ClientSummary = {
   readonly generation: number;
@@ -153,6 +156,8 @@ export type ConversationClientDeps<Companion> = {
   readonly status?: () => DeviceStatus;
   // A conversation just ended with battery <= 5% and not charging, right after the ring went off.
   readonly onLowBatteryBlink?: () => void;
+  // What came of two presses, three, or a long one. It only shows on the ring, because somebody may be asleep.
+  readonly onPressed?: (result: "done" | "failed") => void;
   // The companion doesn't know this device any more. True when the caller goes on from here, such as
   // by looking for a new home, so the tap doesn't end as a failure. With isGoodbye, its person has removed it there,
   // so it forgets everything, the Wi-Fi as well.
@@ -175,6 +180,8 @@ export const clientTimes = { connectMs: 10_000, microphoneMs: 3_000 } as const;
 type TapSound = {
   readonly tappedAt: number;
   isClosed: boolean;
+  // Somebody may press again. Until that's clear, nothing of it goes out.
+  isWaiting: boolean;
   link?: AudioLink;
   canPlay: boolean;
   // Sound that came before the speaker was ready.
@@ -209,6 +216,9 @@ type Talk = {
   cancelTimer?: () => void;
 };
 
+// Somebody has pressed twice, three times or for long. Missing `press`: it isn't clear yet which one it is.
+type Pressing = { readonly press?: Press; number?: number; cancel?: () => void };
+
 type Link<Companion> = {
   readonly companion: Companion;
   // Somebody wants to know whether the companion still accepts this device, also without a tap.
@@ -218,7 +228,9 @@ type Link<Companion> = {
   ready: boolean;
   countsInterruptions: boolean;
   takesStatus: boolean;
+  takesPresses: boolean;
   generation: number;
+  presses: number;
   retiring?: { readonly generation: number; readonly cancel: () => void };
   cancelConnect?: () => void;
 };
@@ -248,7 +260,17 @@ export const createConversationClient = <Companion>(deps: ConversationClientDeps
   let link: Link<Companion> | undefined;
   let talk: Talk | undefined;
   // One tap that waits for the connection, the permission or the previous conversation's cleanup.
-  let wanted: { readonly sound: TapSound; prepared: boolean } | undefined;
+  let wanted:
+    | {
+        readonly sound: TapSound;
+        prepared: boolean;
+        // The press that it's for. Only the connection that has answered it knows what to say.
+        readonly press?: { readonly number: number; readonly link: Link<Companion> };
+      }
+    | undefined;
+  let pressing: Pressing | undefined;
+  // Another press may follow the last tap. Until that's clear, he makes no sound, also if something has gone wrong.
+  let first: { hasFailed: boolean } | undefined;
   // The refused connection whose reason is being looked up. Whatever comes after it ends the lookup.
   let refused: Link<Companion> | undefined;
   let lastTapAt = Number.NEGATIVE_INFINITY;
@@ -261,7 +283,7 @@ export const createConversationClient = <Companion>(deps: ConversationClientDeps
     const isHeard = talk?.listeningAt !== undefined;
     const light = puckLightOf({
       mode: "live",
-      isActive: sound !== undefined,
+      isActive: sound !== undefined || pressing !== undefined,
       isHeard,
       isThinking: talk?.state === "open" && talk.isThinking,
     });
@@ -286,10 +308,23 @@ export const createConversationClient = <Companion>(deps: ConversationClientDeps
     wanted = undefined;
   };
 
+  // Silent, also when it went wrong.
+  const endPress = (result?: "done" | "failed", kind?: ClientProblem) => {
+    if (!pressing) return;
+    pressing.cancel?.();
+    pressing = undefined;
+    problem = kind;
+    if (result) deps.trace?.("press-answered", { result });
+    show();
+    if (result) deps.onPressed?.(result);
+  };
+
   const trouble = (kind: ClientProblem) => {
+    if (pressing?.press) return endPress("failed", kind);
     problem = kind;
     dropWanted();
-    deps.sound("failure");
+    if (first) first.hasFailed = true;
+    else deps.sound("failure");
     show();
   };
 
@@ -351,6 +386,7 @@ export const createConversationClient = <Companion>(deps: ConversationClientDeps
     });
     if (
       openedAt === undefined ||
+      current.sound.isWaiting ||
       reason === "background" ||
       reason === "locked" ||
       reason === "settings"
@@ -385,7 +421,7 @@ export const createConversationClient = <Companion>(deps: ConversationClientDeps
     }
     // A tap that waited for the old conversation's cleanup moves to a new connection.
     if (again) return connect();
-    if (wanted) return trouble(kind);
+    if (wanted || pressing?.press) return trouble(kind);
     if (kind === "update-app" || kind === "superseded") return trouble(kind);
     show();
   };
@@ -393,7 +429,7 @@ export const createConversationClient = <Companion>(deps: ConversationClientDeps
   const explain = async (to: Link<Companion>) => {
     if (link !== to) return;
     drop(to);
-    const isTapped = wanted !== undefined;
+    const isTapped = wanted !== undefined || pressing?.press !== undefined;
     dropWanted();
     refused = isTapped || to.isAsked ? to : undefined;
     show();
@@ -404,7 +440,8 @@ export const createConversationClient = <Companion>(deps: ConversationClientDeps
     if (refused !== to) return;
     refused = undefined;
     const isGoodbye = status === 410;
-    if ((status === 401 || isGoodbye) && deps.refused?.(isTapped, isGoodbye)) return;
+    if ((status === 401 || isGoodbye) && deps.refused?.(isTapped, isGoodbye))
+      return endPress("failed");
     if (!isTapped) return;
     if (status === undefined || status === 426) return trouble("unreachable");
     if (status === 401 || isGoodbye) return trouble("unauthorized");
@@ -444,6 +481,7 @@ export const createConversationClient = <Companion>(deps: ConversationClientDeps
     while (
       isMine() &&
       current.openedAt !== undefined &&
+      !current.sound.isWaiting &&
       ring.length > 0 &&
       current.sent - current.acknowledged < v3Limits.windowFrames
     ) {
@@ -516,7 +554,8 @@ export const createConversationClient = <Companion>(deps: ConversationClientDeps
 
   const start = (to: Link<Companion>) => {
     if (!wanted?.prepared || !to.ready || to.retiring || talk) return;
-    const { sound } = wanted;
+    const { press, sound } = wanted;
+    if (press && press.link !== to) return trouble("connection-lost");
     wanted = undefined;
     problem = undefined;
     to.generation += 1;
@@ -545,8 +584,20 @@ export const createConversationClient = <Companion>(deps: ConversationClientDeps
       type: "conversation.start",
       generation: current.generation,
       ...(seconds === undefined ? {} : { inactivitySeconds: seconds }),
+      ...(press ? { press: press.number } : {}),
+      ...(sound.isWaiting && to.takesPresses ? { waits: true } : {}),
     });
     show();
+  };
+
+  const sendPress = (to: Link<Companion>) => {
+    if (!pressing?.press || !to.ready || pressing.number !== undefined) return;
+    if (!to.takesPresses) return trouble("update-companion");
+    to.presses += 1;
+    pressing.number = to.presses;
+    pressing.cancel?.();
+    pressing.cancel = clock.schedule(pressTimes.answerMs, () => endPress("failed"));
+    send({ type: "button.pressed", number: to.presses, press: pressing.press });
   };
 
   const broken = (to: Link<Companion>) => lose(to, "interrupted");
@@ -562,11 +613,22 @@ export const createConversationClient = <Companion>(deps: ConversationClientDeps
       to.ready = true;
       to.countsInterruptions = message.countsInterruptions === true;
       to.takesStatus = message.takesStatus === true;
+      to.takesPresses = message.takesPresses === true;
       to.cancelConnect?.();
       deps.trace?.("ready");
       deps.onReady?.();
       tellStatus();
+      sendPress(to);
       return start(to);
+    }
+    if (message.type === "button.answered") {
+      // Somebody has pressed him again meanwhile, so nobody waits for this any more.
+      if (!pressing || pressing.number !== message.number) return;
+      if (message.result !== "talk") return endPress(message.result);
+      deps.trace?.("press-answered", { result: message.result });
+      pressing.cancel?.();
+      pressing = undefined;
+      return void want({ press: { number: message.number, link: to } });
     }
     if (message.type === "device.settings")
       return deps.onSettings?.(message.settings, message.show);
@@ -693,7 +755,9 @@ export const createConversationClient = <Companion>(deps: ConversationClientDeps
       ready: false,
       countsInterruptions: false,
       takesStatus: false,
+      takesPresses: false,
       generation: 0,
+      presses: 0,
     };
     link = to;
     to.cancelConnect = clock.schedule(clientTimes.connectMs, () => lose(to, "unreachable"));
@@ -737,15 +801,22 @@ export const createConversationClient = <Companion>(deps: ConversationClientDeps
     show();
   };
 
-  const want = async () => {
+  const want = async ({
+    isWaiting = false,
+    press,
+  }: {
+    readonly isWaiting?: boolean;
+    readonly press?: NonNullable<typeof wanted>["press"];
+  } = {}) => {
     const sound: TapSound = {
       tappedAt: clock.now(),
       isClosed: false,
+      isWaiting,
       canPlay: false,
       early: [],
       ring: [],
     };
-    const mine = { sound, prepared: false };
+    const mine = { sound, prepared: false, ...(press ? { press } : {}) };
     wanted = mine;
     refused = undefined;
     problem = undefined;
@@ -762,20 +833,63 @@ export const createConversationClient = <Companion>(deps: ConversationClientDeps
     start(to);
   };
 
+  // It was the first press of several, so nobody wanted to talk.
+  const takeBack = () => {
+    first = undefined;
+    pressing ??= {};
+    dropWanted();
+    if (talk) closeTalk("tap");
+    show();
+  };
+
   return {
-    // One finger lift, key press or screen reader activation. It opens or closes, never both.
-    tap: () => {
+    // One finger lift, key press or screen reader activation. It opens or closes, never both. With
+    // isFirst, more presses may follow, and its sound stays here until settle().
+    tap: (isFirst = false) => {
       const now = clock.now();
       if (disposed || now - lastTapAt < v3Limits.tapDebounceMs) return;
       lastTapAt = now;
       deps.trace?.("tap");
+      endPress();
+      first = undefined;
       if (talk) return closeTalk("tap");
       if (wanted) {
         dropWanted();
         return show();
       }
-      void want();
+      if (isFirst) first = { hasFailed: false };
+      void want({ isWaiting: isFirst });
       if (!link) connect();
+    },
+    settle: () => {
+      if (pressing && !pressing.press) endPress();
+      if (first?.hasFailed) deps.sound("failure");
+      first = undefined;
+      const sound = talk?.sound ?? wanted?.sound;
+      if (!sound) return;
+      const { isWaiting } = sound;
+      sound.isWaiting = false;
+      if (!talk) return;
+      if (isWaiting && link?.takesPresses)
+        send({ type: "conversation.sure", generation: talk.generation });
+      if (talk) pumpInput(talk);
+    },
+    takeBack,
+    // Two presses, three, or a long one. The companion knows what it's for. Only this connection hears of it, and never later.
+    press: (press: Press) => {
+      if (disposed) return;
+      deps.trace?.("pressed", { press });
+      takeBack();
+      pressing?.cancel?.();
+      problem = undefined;
+      refused = undefined;
+      pressing = {
+        press,
+        cancel: clock.schedule(clientTimes.connectMs, () => trouble("unreachable")),
+      };
+      show();
+      if (!link) connect();
+      else sendPress(link);
     },
     // Without a conversation: the microphone stays off until somebody taps. A failure stays silent.
     connect: () => {
@@ -785,6 +899,7 @@ export const createConversationClient = <Companion>(deps: ConversationClientDeps
     tellStatus,
     // The app was locked or left, or its settings changed. Coming back opens nothing.
     interrupt: (reason: Exclude<ClientCloseReason, "tap">) => {
+      endPress();
       dropWanted();
       refused = undefined;
       problem = undefined;
@@ -796,6 +911,7 @@ export const createConversationClient = <Companion>(deps: ConversationClientDeps
     busy: () => talk !== undefined || wanted !== undefined,
     dispose: () => {
       disposed = true;
+      endPress();
       dropWanted();
       refused = undefined;
       if (talk) closeTalk("background");

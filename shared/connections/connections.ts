@@ -35,13 +35,24 @@ import {
   aboutDoors,
   checkedOrder,
   isStop,
+  mayBeScript,
   stopWhatMoves,
   whichWay,
+  toolCalled,
+  whyNotOnPress,
   withNames,
 } from "./home-assistant.ts";
-import { inHome } from "./home-scripts.ts";
+import { inHome, isFields } from "./home-scripts.ts";
 import { isFree, type HowCareful, type ReadHowCareful } from "./how-careful.ts";
 import { openKeyring, type Keyring } from "./keyring.ts";
+import {
+  deviceChoice,
+  inHomeAssistant,
+  inReminders,
+  runOnPress,
+  scriptsIn,
+  type Found,
+} from "./on-press.ts";
 import { inParts, sendParts } from "./stays-on.ts";
 import {
   calendarAt,
@@ -74,11 +85,14 @@ import {
 } from "./sign-in.ts";
 import {
   services,
+  type Choice,
   type Connecting,
   type ConnectingFailure,
   type Connection,
   type ConnectionAction,
   type DeviceKind,
+  type PressProblem,
+  type PressThing,
   type Service,
 } from "./types.ts";
 import { fieldsOf, orderIn, staysAsItIs } from "./wanted.ts";
@@ -426,6 +440,9 @@ export const openConnections = async ({
 }) => {
   // What a call wants to hear as soon as a request of it goes out. A request for a new key isn't one.
   const calls = new AsyncLocalStorage<() => void>();
+  // Nobody has said it: it's on a press. Then he asks before everything that he'd ask for at "careful".
+  const pressed = new AsyncLocalStorage<boolean>();
+  const howCarefulNow = () => (pressed.getStore() ? "careful" : howCareful());
   const fetchTo = (service: URL, atHome: AtHome): FetchLike =>
     fetchFor(service, async (to, init) => {
       const isCall = new URL(to).href === service.href;
@@ -444,8 +461,8 @@ export const openConnections = async ({
       readonly atHome: AtHome;
     },
   ): OpenService => {
-    if (url.href === calendarAt) return openMacCalendar(calendar || { program: [] }, howCareful);
-    if (url.href === messagesAt) return openMacMessages(messages || [], howCareful);
+    if (url.href === calendarAt) return openMacCalendar(calendar || { program: [] }, howCarefulNow);
+    if (url.href === messagesAt) return openMacMessages(messages || [], howCarefulNow);
     const node = nodeAt(url.href);
     if (node !== undefined) return house.lineTo(node);
     if (url.href === remindersAt) return openMacReminders(reminders || []);
@@ -455,7 +472,7 @@ export const openConnections = async ({
     const at = google[its.api];
     return openGoogle({
       at,
-      skills: (ask) => its.skills(ask, howCareful),
+      skills: (ask) => its.skills(ask, howCarefulNow),
       keys,
       keep,
       fetch: fetchTo(new URL(at), atHome),
@@ -467,6 +484,7 @@ export const openConnections = async ({
     ...(devices ?? { command: [] }),
     folder,
     howCareful,
+    howCarefulNow,
     shellys,
     tvs,
     onNews: () => lookAtDevices(),
@@ -1347,6 +1365,228 @@ export const openConnections = async ({
   }
   const asking = setInterval(askAll, everyMs);
   asking.unref();
+  type How = {
+    readonly boopler: string;
+    readonly signal: AbortSignal;
+    readonly hasYes?: HasYes;
+    readonly talk?: Talk;
+    readonly lastAsked?: LastAsked;
+    readonly words?: Words;
+    /** Nobody has said it right now. So no door moves, and nobody's words count. */
+    readonly isPress?: boolean;
+    /** Only whether it would go out. Nothing happens. */
+    readonly isTrial?: boolean;
+  };
+  const callTool = async (
+    tool: string,
+    args: Readonly<Record<string, unknown>>,
+    { boopler, signal, hasYes, talk, lastAsked, words, isTrial }: How,
+  ): Promise<ToolResult> => {
+    const forDevices = deviceTool(tool);
+    if (forDevices)
+      return callDevices(forDevices, args, { boopler, signal, hasYes, lastAsked, words });
+    const found = named().get(tool) ?? outdated.get(tool);
+    if (!found) return { isDone: false, text: "Boopler has no such tool." };
+    const { entry, ability } = found;
+    const { name, isOn, allowed, needsKeys } = entry.kept;
+    if (!isOn) return { isDone: false, text: `${name} is switched off on the Boopler's page.` };
+    if (allowed && !allowed.includes(boopler))
+      return { isDone: false, text: `This Boopler may not use ${name}.` };
+    if (entry.kept.mayOnlyRead && ability.mayChange)
+      return { isDone: false, text: `Boopler may only look things up in ${name}.` };
+    if (needsKeys && !(await hasKeys()))
+      return {
+        isDone: false,
+        text: `${name} can't be used, because this computer's keyring is closed.`,
+      };
+    const given = isHome(entry) ? orderIn(ability, args) : args;
+    if (!given) return { isDone: false, text: staysAsItIs };
+    const strange = strangeFields(ability.schema, given);
+    if (strange.length)
+      return {
+        isDone: false,
+        text: `Nothing has happened, because ${ability.name} has no field ${strange.join(", ")} in this place. Look where it belongs, and make the call again.`,
+      };
+    // Somebody can disconnect it while it's still answering. Whatever comes then goes nowhere.
+    const isGone = () => !entries.has(entry.kept.id);
+    const gone = { isDone: false, text: `${name} isn't connected any more.` };
+    const stopped = { isDone: false, text: "This work was stopped." };
+    // Where a list counts for one conversation, nothing goes out before it's there. And if this tool is different in it, the AI has
+    // to see that first.
+    if (ourWordsFor(entry.kept)) {
+      const problem = entry.lookedAt ? undefined : await look(entry);
+      if (signal.aborted) return stopped;
+      if (isGone()) return gone;
+      if (problem) return { isDone: false, text: wordsFor(entry, { mayChange: false }, problem) };
+      if (ability.name === firstLook || outdated.delete(tool))
+        return {
+          isDone: false,
+          text: `Nothing has happened yet, because your tools for ${name} are new. Look at them again, and go on with the one that fits.`,
+        };
+    }
+    let hasAsked = false;
+    const asks = () => {
+      if (!hasAsked) onUse(boopler, entry.kept.service);
+      hasAsked = true;
+    };
+    // At Home Assistant, he first asks what's there. If that fails, nothing has happened.
+    let isOut = false;
+    let order = given;
+    const said = async () => (await words?.().catch(() => undefined)) ?? "";
+    try {
+      if (isHome(entry) && isStop(ability)) {
+        const done = await calls.run(asks, () =>
+          stopWhatMoves(order, {
+            abilities: entry.kept.abilities,
+            ask: (question) => entry.line.call(question, {}, signal),
+            everythingThere: () => everythingAt(entry, signal),
+            inHome: async (work) => inHome(await wayInto(entry, signal), work),
+            said,
+            stop: (each) => entry.line.call(ability.name, each, signal),
+            stopById: (id) => stopAt(entry, id, signal),
+          }),
+        );
+        if (isGone()) return gone;
+        if (signal.aborted) return stopped;
+        if (done) {
+          setStatus(entry, "ready");
+          return done;
+        }
+      }
+      if (isHome(entry)) {
+        const { abilities } = entry.kept;
+        const level = howCarefulNow();
+        const mayOpenDoors = !pressed.getStore() && mayOpenDoorsIn(entry.kept);
+        const mayRunScripts = !isTrial && mayRunScriptsIn(entry.kept);
+        const mayOpenUnnamed = mayOpenDoors && isFree(level, "unnamedDoors");
+        // He looks once for each order, also if it goes out in parts.
+        let seen: ReturnType<OpenService["call"]> | undefined;
+        const ask = (question: string) => (seen ??= entry.line.call(question, {}, signal));
+        const check = (its: typeof order) =>
+          checkedOrder(ability, its, {
+            abilities,
+            mayOpenDoors,
+            mayOpenUnnamed,
+            mayRunScripts,
+            said,
+            ask,
+            everythingThere: () => everythingAt(entry, signal),
+            inHome: async (work) => inHome(await wayInto(entry, signal), work),
+          });
+        // "Turn everything off" doesn't mean the freezer. Without this, every order goes out as it is, so this is the place for people to decide that.
+        const parts = isFree(level, "staysOn")
+          ? undefined
+          : await calls.run(asks, () =>
+              inParts(ability, order, { abilities, ask, lastAsked, said }),
+            );
+        if (isGone()) return gone;
+        if (parts) {
+          isOut = true;
+          const its = await calls.run(asks, () =>
+            sendParts(parts, async (part) => {
+              const checked = await check(part);
+              if (typeof checked === "string") return { isError: true };
+              return entry.line.call(ability.name, checked, signal);
+            }),
+          );
+          if (isGone()) return gone;
+          setStatus(entry, "ready");
+          return its;
+        }
+        const checked = await calls.run(asks, () => check(order));
+        if (isGone()) return gone;
+        if (typeof checked === "string") return { isDone: false, text: checked };
+        order = checked;
+      }
+      if (isTrial) return { isDone: true, text: "" };
+      isOut = true;
+      const result = await calls.run(asks, () =>
+        entry.line.call(ability.name, order, signal, hasYes, talk, lastAsked),
+      );
+      if (isGone()) return gone;
+      setStatus(entry, "ready");
+      const text = textOf(result);
+      if (result.questions) {
+        asks();
+        return { isDone: false, text, questions: result.questions };
+      }
+      return result.isError
+        ? { isDone: false, text: `${text || `${name} couldn't do that.`} ${otherNames}` }
+        : { isDone: true, text: text || "Done." };
+    } catch (error) {
+      if (signal.aborted) return stopped;
+      if (isGone()) return gone;
+      problemWith(entry, error);
+      return {
+        isDone: false,
+        text: isOut
+          ? wordsFor(entry, ability, error)
+          : `Nothing has happened, because ${wordsFor(entry, { ...ability, mayChange: false }, error)}`,
+      };
+    }
+  };
+  const call = (tool: string, args: Readonly<Record<string, unknown>>, how: How) => {
+    const { isPress = false, words, ...rest } = how;
+    return pressed.run(isPress, () =>
+      callTool(tool, args, isPress || !words ? rest : { ...rest, words }),
+    );
+  };
+
+  /** The names that people have given their scripts. Without them, only the inner ones are there. */
+  const scriptTitles = async (entry: Entry, signal: AbortSignal) => {
+    const states = await everythingAt(entry, signal).catch(() => undefined);
+    return new Map(
+      (Array.isArray(states) ? states : []).flatMap((one) => {
+        const attributes = isFields(one) && one.attributes;
+        const title = isFields(attributes) && attributes.friendly_name;
+        const script = isFields(one) && /^script\.(.+)$/.exec(String(one.entity_id))?.[1];
+        return script && typeof title === "string" ? [[script, title] as const] : [];
+      }),
+    );
+  };
+  /** Everything that this Boopler can have on a press right now. */
+  const foundFor = async (boopler: string, signal: AbortSignal): Promise<readonly Found[]> => {
+    const all = [...named()];
+    const each = [...entries.values()].map(async (entry): Promise<readonly Found[]> => {
+      const { abilities, allowed, id, isOn, mayOnlyRead, service } = entry.kept;
+      if (!isOn || mayOnlyRead || (allowed && !allowed.includes(boopler))) return [];
+      const nameFor = (ability: Ability | undefined) =>
+        all.find(([, its]) => its.entry === entry && its.ability === ability)?.[0];
+      const toolFor = (name: string) => nameFor(toolCalled(abilities, name));
+      const textFrom = async (tool: string | undefined) => {
+        if (tool === undefined) return "";
+        const { isDone, text } = await call(tool, {}, { boopler, signal, isPress: true });
+        return isDone ? text : "";
+      };
+      if (service === "reminders")
+        return inReminders(id, await textFrom(toolFor("find_reminders")), toolFor("add_reminders"));
+      if (!isHome(entry)) return [];
+      const text = await textFrom(toolFor("GetLiveContext"));
+      if (!text) return [];
+      // An order that somebody has written in a file takes the kind of a thing, and another program's tools can be anything.
+      const scripts = abilities.flatMap((ability) => {
+        const { name, schema } = ability;
+        const tool = nameFor(ability);
+        return tool && mayBeScript(ability) && !name.startsWith("intent_script__")
+          ? [{ name, tool, schema }]
+          : [];
+      });
+      return [
+        ...inHomeAssistant(id, text, {
+          on: toolFor("HassTurnOn"),
+          off: toolFor("HassTurnOff"),
+          add: toolFor("HassListAddItem"),
+        }),
+        ...(scripts.length ? scriptsIn(id, scripts, await scriptTitles(entry, signal)) : []),
+      ];
+    });
+    const devices = house.skills.onPress(rows(), boopler);
+    return [
+      ...devices.map(({ id, kind, name }) => deviceChoice(id, name, kind)),
+      ...(await Promise.all(each)).flat(),
+    ];
+  };
+
   return {
     connections: () => [...entries.values()].map(pageView),
     connecting: () => connecting,
@@ -1495,166 +1735,52 @@ export const openConnections = async ({
     },
 
     /** Does what the AI asked for, and says what came of it. */
-    call: async (
-      tool: string,
-      args: Readonly<Record<string, unknown>>,
-      {
-        boopler,
-        signal,
-        hasYes,
-        talk,
-        lastAsked,
-        words,
-      }: {
-        readonly boopler: string;
-        readonly signal: AbortSignal;
-        readonly hasYes?: HasYes;
-        readonly talk?: Talk;
-        readonly lastAsked?: LastAsked;
-        readonly words?: Words;
+    call,
+    /** What people can put on a press, see `on-press.ts`. */
+    onPress: {
+      choices: async (boopler: string, signal: AbortSignal): Promise<Choice[]> =>
+        (await foundFor(boopler, signal)).map(({ id, kind, name, room }) => ({
+          id,
+          kind,
+          name,
+          ...(room ? { room } : {}),
+        })),
+      /** Whether a scene also moves a door, or nobody can see what's in it. He looks into it, and starts nothing. */
+      problemWith: async (
+        boopler: string,
+        id: string,
+        signal: AbortSignal,
+      ): Promise<PressProblem["why"] | undefined> => {
+        const its = (await foundFor(boopler, signal)).find((one) => one.id === id);
+        if (!its) return "gone";
+        if (its.kind !== "scene") return undefined;
+        const { args, tool } = its.order(true);
+        const how = { boopler, signal, isPress: true, isTrial: true };
+        const { isDone, text } = await call(tool, args, how);
+        return isDone ? undefined : whyNotOnPress(text);
       },
-    ): Promise<ToolResult> => {
-      const forDevices = deviceTool(tool);
-      if (forDevices)
-        return callDevices(forDevices, args, { boopler, signal, hasYes, lastAsked, words });
-      const found = named().get(tool) ?? outdated.get(tool);
-      if (!found) return { isDone: false, text: "Boopler has no such tool." };
-      const { entry, ability } = found;
-      const { name, isOn, allowed, needsKeys } = entry.kept;
-      if (!isOn) return { isDone: false, text: `${name} is switched off on the Boopler's page.` };
-      if (allowed && !allowed.includes(boopler))
-        return { isDone: false, text: `This Boopler may not use ${name}.` };
-      if (entry.kept.mayOnlyRead && ability.mayChange)
-        return { isDone: false, text: `Boopler may only look things up in ${name}.` };
-      if (needsKeys && !(await hasKeys()))
-        return {
-          isDone: false,
-          text: `${name} can't be used, because this computer's keyring is closed.`,
-        };
-      const given = isHome(entry) ? orderIn(ability, args) : args;
-      if (!given) return { isDone: false, text: staysAsItIs };
-      const strange = strangeFields(ability.schema, given);
-      if (strange.length)
-        return {
-          isDone: false,
-          text: `Nothing has happened, because ${ability.name} has no field ${strange.join(", ")} in this place. Look where it belongs, and make the call again.`,
-        };
-      // Somebody can disconnect it while it's still answering. Whatever comes then goes nowhere.
-      const isGone = () => !entries.has(entry.kept.id);
-      const gone = { isDone: false, text: `${name} isn't connected any more.` };
-      const stopped = { isDone: false, text: "This work was stopped." };
-      // Where a list counts for one conversation, nothing goes out before it's there. And if this tool is different in it, the AI has
-      // to see that first.
-      if (ourWordsFor(entry.kept)) {
-        const problem = entry.lookedAt ? undefined : await look(entry);
-        if (signal.aborted) return stopped;
-        if (isGone()) return gone;
-        if (problem) return { isDone: false, text: wordsFor(entry, { mayChange: false }, problem) };
-        if (ability.name === firstLook || outdated.delete(tool))
-          return {
-            isDone: false,
-            text: `Nothing has happened yet, because your tools for ${name} are new. Look at them again, and go on with the one that fits.`,
-          };
-      }
-      let hasAsked = false;
-      const asks = () => {
-        if (!hasAsked) onUse(boopler, entry.kept.service);
-        hasAsked = true;
-      };
-      // At Home Assistant, he first asks what's there. If that fails, nothing has happened.
-      let isOut = false;
-      let order = given;
-      const said = async () => (await words?.().catch(() => undefined)) ?? "";
-      try {
-        if (isHome(entry) && isStop(ability)) {
-          const done = await calls.run(asks, () =>
-            stopWhatMoves(order, {
-              abilities: entry.kept.abilities,
-              ask: (question) => entry.line.call(question, {}, signal),
-              everythingThere: () => everythingAt(entry, signal),
-              inHome: async (work) => inHome(await wayInto(entry, signal), work),
-              said,
-              stop: (each) => entry.line.call(ability.name, each, signal),
-              stopById: (id) => stopAt(entry, id, signal),
-            }),
-          );
-          if (isGone()) return gone;
-          if (signal.aborted) return stopped;
-          if (done) {
-            setStatus(entry, "ready");
-            return done;
-          }
-        }
-        if (isHome(entry)) {
-          const { abilities } = entry.kept;
-          const level = howCareful();
-          const mayOpenDoors = mayOpenDoorsIn(entry.kept);
-          const mayRunScripts = mayRunScriptsIn(entry.kept);
-          const mayOpenUnnamed = mayOpenDoors && isFree(level, "unnamedDoors");
-          // He looks once for each order, also if it goes out in parts.
-          let seen: ReturnType<OpenService["call"]> | undefined;
-          const ask = (question: string) => (seen ??= entry.line.call(question, {}, signal));
-          const check = (its: typeof order) =>
-            checkedOrder(ability, its, {
-              abilities,
-              mayOpenDoors,
-              mayOpenUnnamed,
-              mayRunScripts,
-              said,
-              ask,
-              everythingThere: () => everythingAt(entry, signal),
-              inHome: async (work) => inHome(await wayInto(entry, signal), work),
-            });
-          // "Turn everything off" doesn't mean the freezer. Without this, every order goes out as it is, so this is the place for people to decide that.
-          const parts = isFree(level, "staysOn")
-            ? undefined
-            : await calls.run(asks, () =>
-                inParts(ability, order, { abilities, ask, lastAsked, said }),
-              );
-          if (isGone()) return gone;
-          if (parts) {
-            isOut = true;
-            const its = await calls.run(asks, () =>
-              sendParts(parts, async (part) => {
-                const checked = await check(part);
-                if (typeof checked === "string") return { isError: true };
-                return entry.line.call(ability.name, checked, signal);
-              }),
-            );
-            if (isGone()) return gone;
-            setStatus(entry, "ready");
-            return its;
-          }
-          const checked = await calls.run(asks, () => check(order));
-          if (isGone()) return gone;
-          if (typeof checked === "string") return { isDone: false, text: checked };
-          order = checked;
-        }
-        isOut = true;
-        const result = await calls.run(asks, () =>
-          entry.line.call(ability.name, order, signal, hasYes, talk, lastAsked),
-        );
-        if (isGone()) return gone;
-        setStatus(entry, "ready");
-        const text = textOf(result);
-        if (result.questions) {
-          asks();
-          return { isDone: false, text, questions: result.questions };
-        }
-        return result.isError
-          ? { isDone: false, text: `${text || `${name} couldn't do that.`} ${otherNames}` }
-          : { isDone: true, text: text || "Done." };
-      } catch (error) {
-        if (signal.aborted) return stopped;
-        if (isGone()) return gone;
-        problemWith(entry, error);
-        return {
-          isDone: false,
-          text: isOut
-            ? wordsFor(entry, ability, error)
-            : `Nothing has happened, because ${wordsFor(entry, { ...ability, mayChange: false }, error)}`,
-        };
-      }
+      /** Whether he starts a scene without looking into it, as he does by voice from "relaxed" on. */
+      startsAnyScene: (id: string) => {
+        const entry = entries.get(id.split("|")[0]!);
+        return entry !== undefined && mayRunScriptsIn(entry.kept);
+      },
+      run: async (boopler: string, things: readonly PressThing[], signal: AbortSignal) =>
+        runOnPress(
+          things,
+          await foundFor(boopler, signal),
+          (tool, args, how) => call(tool, args, { boopler, isPress: true, ...how }),
+          signal,
+        ),
+      /** Puts something on one of the lists. True once it's there. */
+      add: async (boopler: string, list: string, item: string, signal: AbortSignal) => {
+        const its = (await foundFor(boopler, signal)).find(({ id }) => id === list);
+        if (!its) return false;
+        const { args, tool } = its.order(true);
+        const field = tool.endsWith("add_reminders") ? { titles: [item] } : { item };
+        const how = { boopler, signal, isPress: true };
+        const { isDone, questions } = await call(tool, { ...args, ...field }, how);
+        return isDone && !questions;
+      },
     },
 
     /** How careful he is right now, as set under Settings. */
