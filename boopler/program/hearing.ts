@@ -27,6 +27,7 @@ import {
   findSpeechProgram,
 } from "../../shared/computer-voice/speech-program.ts";
 import type { Ears, Mouth } from "../../shared/computer-voice/types.ts";
+import type { SpokenLanguage } from "../../shared/v3-words.ts";
 import { llamaServerFor, startLlamaServer } from "../../shared/models/llama-server.ts";
 import { DownloadError, type DownloadProblem, type Models } from "../../shared/models/models.ts";
 import { readPrivateJson, writePrivateJson } from "../../shared/private-file.ts";
@@ -313,6 +314,14 @@ export async function openHearing(options: HearingOptions) {
     parts(): { ears: Ears; mouth: Mouth } | undefined {
       if (ears && staysLoaded) void startAhead();
       return ears && { ears, mouth };
+    },
+    async *speak(text: string, lang: SpokenLanguage, signal: AbortSignal) {
+      if (!isHere) return;
+      try {
+        yield* mouth.say({ text, language: lang, signal });
+      } finally {
+        void mouth.close();
+      }
     },
     /** He runs on something that hears and speaks by itself now, so both programs go. */
     rest,

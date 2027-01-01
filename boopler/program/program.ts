@@ -2,6 +2,7 @@ import { mkdir } from "node:fs/promises";
 import { hostname } from "node:os";
 import { join } from "node:path";
 
+import { openHiddenNotes } from "../../companion/official/hidden-notes.ts";
 import { usageProfile, liveUsageProvider } from "../../companion/official/usage-file.ts";
 import { monthAllowance, monthLimits } from "../../companion/official/month-allowance.ts";
 import { homeAddresses, watchAddress } from "../../shared/adding/address.ts";
@@ -178,6 +179,7 @@ export async function openProgram(options: ProgramOptions) {
   const tidyPictures = () => ownPictures.tidy(booplers.list().map(({ id }) => id));
   tidyPictures();
   let fromGoogle = await openFromGoogle(paths.dir, onProblem);
+  let hiddenNotes = await openHiddenNotes(paths.dir, onProblem);
   let said = await openSaid(paths.dir, () => tell("said"), onProblem);
   /** Missing until he has a voice. */
   let prepareVoice: (() => void) | undefined;
@@ -288,8 +290,10 @@ export async function openProgram(options: ProgramOptions) {
     let shared = {
       profileDir: paths.dir,
       isPaired,
-      hides: (owner) => seenNow().hides(owner.deviceId),
+      hides: (owner) => [...seenNow().hides(owner.deviceId), ...hiddenNotes.hides(owner)],
       isOutdated: (owner) => seenNow().isOutdated(owner.deviceId),
+      defaultLanguage: settings.language,
+      onNotesFiltered: (owner, stretch) => hiddenNotes.hide(owner, stretch),
       instructions: () => settings.all().instructions,
       placeOf: booplers.placeOf,
       connections,
@@ -306,7 +310,7 @@ export async function openProgram(options: ProgramOptions) {
     if (parts && opened) return openTextVoice({ ...shared, ...parts, ...opened, whyNot });
     if (!onlyKnowsText(ai)) await hearing?.rest();
     let key = ai === "openai" ? await keys.read(ai).catch(() => undefined) : undefined;
-    return openVoice({ ...shared, key, practice });
+    return openVoice({ ...shared, key, practice, speak: hearing?.speak });
   }
   let voice = await voiceFor(settings.ai());
   // An AI on this computer reads what he can do and what people want from him ahead of time.
@@ -547,6 +551,7 @@ export async function openProgram(options: ProgramOptions) {
     if (!(await booplers.remove(id, isGoodbye))) return false;
     said.forget(new Map([[id, { from: "" }]]));
     fromGoogle.dropBoopler(id);
+    hiddenNotes.forget(id);
     ownPictures.remove(id);
     await door?.reloadDevices();
     await memories.keepOnly(owners());
@@ -564,6 +569,7 @@ export async function openProgram(options: ProgramOptions) {
       let stretch = stretches?.get(owner.deviceId);
       if (stretch) await memories.forget(owner, stretch);
     }
+    await voice.checkMemory();
     await said.saved();
   }
 
@@ -771,11 +777,22 @@ export async function openProgram(options: ProgramOptions) {
       case "close-farewell":
         closeFarewell(action.id);
         return done;
-      case "forget-said":
+      case "forget-said": {
+        if (action.id !== undefined) {
+          let forgotten = said.forgetOne(String(action.id));
+          if (!forgotten) return done;
+          let owner = owners().find(({ deviceId }) => deviceId === forgotten.boopler);
+          if (owner) await memories.forget(owner, forgotten.stretch);
+          await voice.checkMemory();
+          await said.saved();
+          return done;
+        }
         fromGoogle.end();
+        hiddenNotes.forget();
         await forget();
         await forgetWhatIsDue();
         return done;
+      }
       case "set":
         settings.set(checkSettings(action.settings));
         if (action.settings.howCareful !== undefined) tell("connections", "about");
@@ -980,7 +997,7 @@ export async function openProgram(options: ProgramOptions) {
       await localAi.close();
       await connections.close();
       await Promise.all(
-        [said, booplers, fromGoogle, ownPictures, settings].map((one) => one.saved()),
+        [said, booplers, fromGoogle, hiddenNotes, ownPictures, settings].map((one) => one.saved()),
       );
     },
   };

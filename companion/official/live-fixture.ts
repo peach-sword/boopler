@@ -34,6 +34,8 @@ export type FixtureStep = {
     // Said when the last tool refused.
     readonly refused?: string;
   };
+  // Sends a provider error event with this code (such as "content_filter").
+  readonly error?: string;
   // Ends the session from OpenAI's side with this reason.
   readonly ends?: string;
   // The connection breaks without a word.
@@ -43,6 +45,8 @@ export type FixtureStep = {
 export type FixtureScript = {
   // One list per conversation; the last one repeats.
   readonly conversations: readonly (readonly FixtureStep[])[];
+  // Optional error code to refuse `session.start` with, per started session.
+  readonly startRefused?: readonly (string | undefined)[];
   // How long a web search takes.
   readonly searchMs?: number;
   // The text model refuses every request with this HTTP status.
@@ -205,6 +209,12 @@ export const startLiveFixture = (script?: FixtureScript) => {
           delegation: { id: delegation, target: "client" },
         });
       }
+      if (step.error)
+        send({
+          type: "error",
+          event_id: newId("event"),
+          error: { code: step.error, message: step.error },
+        });
       if (step.drops) {
         isOpen = false;
         clearInterval(speaker);
@@ -253,9 +263,20 @@ export const startLiveFixture = (script?: FixtureScript) => {
 
     const hear = (event: Json) => {
       if (event.type === "session.start") {
-        isOpen = true;
-        steps = script?.conversations[Math.min(started, script.conversations.length - 1)] ?? [];
+        const index = started;
         started += 1;
+        const refusedCode = script?.startRefused?.[index];
+        if (refusedCode) {
+          send({
+            type: "error",
+            event_id: newId("event"),
+            error: { code: refusedCode, message: refusedCode },
+          });
+          drop();
+          return;
+        }
+        isOpen = true;
+        steps = script?.conversations[Math.min(index, script.conversations.length - 1)] ?? [];
         pending.splice(0);
         const asked = isRecord(event.session) ? event.session : {};
         const { input: _, instructions: __, ...confirmed } = asked;

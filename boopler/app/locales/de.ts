@@ -153,6 +153,8 @@ export const de: Texts = {
     working: "Er ist dran…",
     forget: "Alles vergessen",
     isSure: "Wirklich alles vergessen?",
+    forgetOne: "Vergessen",
+    isSureOne: "Das vergessen?",
     keep: "Behalten",
     used: {
       web: "Internet",
@@ -597,6 +599,7 @@ export const de: Texts = {
     planLimit: "Dein ChatGPT-Abo ist für den Moment am Limit.",
     notHere: "Er findet deine KI auf diesem Computer nicht mehr. Läuft ihr Programm?",
     offline: "Er hat deine KI nicht erreicht. Ist dieser Computer online?",
+    contentFiltered: "OpenAI hat das Gespräch beendet.",
     other: "Das hat nicht geklappt. Drück ihn noch einmal.",
     serviceClosed: (name) => `${name} lässt ihn nicht mehr rein.`,
     deaf: "Mit dieser KI kann er noch nicht hören.",

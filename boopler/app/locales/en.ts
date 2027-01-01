@@ -184,6 +184,8 @@ export const en = {
     working: "He's on it…",
     forget: "Forget all of it",
     isSure: "Forget everything?",
+    forgetOne: "Forget",
+    isSureOne: "Forget this?",
     keep: "Keep it",
     /** What he used for an answer. */
     used: {
@@ -674,6 +676,7 @@ export const en = {
     planLimit: "Your ChatGPT plan has reached its limit for now.",
     notHere: "He can't find your AI on this computer any more. Is its program running?",
     offline: "He couldn't reach your AI. Is this computer online?",
+    contentFiltered: "OpenAI has stopped the conversation.",
     other: "That didn't work. Press him once more.",
     /** A service, such as Home Assistant. */
     serviceClosed: (name: string) => `${name} doesn't let him in any more.`,

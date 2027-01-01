@@ -18,12 +18,15 @@ interface Part {
 interface Turn {
   id: string;
   at: string;
+  until?: string | undefined;
   asked: Part[];
   answered: Part[];
   used: Used[];
   /** "That's all, thanks." It ends the conversation and asks for nothing. */
   isGoodbye?: boolean;
 }
+
+type StoredSaid = Said & { until?: string | undefined };
 
 interface Talk {
   boopler: string;
@@ -32,14 +35,27 @@ interface Talk {
 }
 
 const kept = 500;
+const legacyTurnMs = 5 * 60_000;
 
 const isText = (value: unknown): value is string => typeof value === "string";
 
-function readSaid(value: unknown): Said[] {
+function readSaid(value: unknown): StoredSaid[] {
   if (typeof value !== "object" || value === null) return [];
-  let { at, boopler, done, id, said, used } = value as Record<string, unknown>;
+  let { at, boopler, done, id, said, until, used, ...rest } = value as Record<string, unknown>;
   if (![at, boopler, done, id, said].every(isText) || !Array.isArray(used)) return [];
-  return [{ ...(value as Said), isRunning: false }];
+  return [
+    {
+      ...(rest as Omit<Said, "at" | "boopler" | "done" | "id" | "isRunning" | "said" | "used">),
+      id: id as string,
+      boopler: boopler as string,
+      at: at as string,
+      said: said as string,
+      done: done as string,
+      used: used as Used[],
+      isRunning: false,
+      ...(isText(until) ? { until } : {}),
+    },
+  ];
 }
 
 /** The voice service writes a space before some commas. */
@@ -53,6 +69,15 @@ const textOf = (parts: Part[]) =>
 
 const isForHim = ({ answered, used }: Turn) => answered.length > 0 || used.length > 0;
 const isQuestion = (turn: Turn) => isForHim(turn) && !turn.isGoodbye;
+const shown = ({ at, boopler, done, id, isRunning, said, used }: StoredSaid): Said => ({
+  id,
+  boopler,
+  at,
+  said,
+  done,
+  used,
+  isRunning,
+});
 
 /**
  * What people asked, and what he did. It stays on this computer.
@@ -85,6 +110,15 @@ export async function openSaid(
     isRunning: isNow && (answered.length === 0 || answered.some(({ isOpen }) => isOpen)),
   });
 
+  const finishTalk = (talk: Talk, excludeId?: string): StoredSaid[] =>
+    talk.turns
+      .filter((turn) => turn.id !== excludeId && isQuestion(turn))
+      .map((turn) => ({
+        ...show(talk, turn, false),
+        ...(turn.until !== undefined ? { until: turn.until } : {}),
+      }))
+      .filter(({ said }) => said !== "");
+
   /** The newest one first. */
   const now = () =>
     [...talks.values()].flatMap((talk) =>
@@ -95,33 +129,48 @@ export async function openSaid(
     );
 
   const list = () =>
-    [...past, ...now()].toSorted((a, b) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id));
+    [...past.map(shown), ...now()].toSorted(
+      (a, b) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id),
+    );
 
   /** Takes the parts of a conversation as the voice service reports them. */
   const record: ConversationObserver = (event, fields) => {
     let talk = talks.get(String(fields.conversationId));
     if (event !== "part" || !talk) return;
-    let { part: number, role, state, words } = fields;
+    let { at: partAt, part: number, role, state, words } = fields;
     if (state === "interrupted" || !isText(role)) return;
     let last = talk.turns.at(-1);
-    let part = talk.turns
-      .flatMap(({ answered, asked }) => [...asked, ...answered])
-      .find((one) => one.role === role && one.number === number);
+    let owner = talk.turns.find((turn) =>
+      [...turn.asked, ...turn.answered].some((one) => one.role === role && one.number === number),
+    );
+    let part = owner
+      ? [...owner.asked, ...owner.answered].find(
+          (one) => one.role === role && one.number === number,
+        )
+      : undefined;
     if (!part) {
       part = { role, number, text: "", isOpen: true };
       if (role === "user") {
         if (!last || isForHim(last)) {
           last = {
             id: crypto.randomUUID(),
-            at: new Date().toISOString(),
+            at: isText(partAt) ? partAt : new Date().toISOString(),
             asked: [],
             answered: [],
             used: [],
           };
           talk.turns.push(last);
         }
+        owner = last;
         last.asked.push(part);
-      } else last?.answered.push(part);
+      } else {
+        owner = last;
+        last?.answered.push(part);
+      }
+    }
+    if (owner && isText(partAt)) {
+      if (partAt < owner.at) owner.at = partAt;
+      if (owner.until === undefined || partAt > owner.until) owner.until = partAt;
     }
     if (state !== "partial") {
       part.isOpen = false;
@@ -155,15 +204,56 @@ export async function openSaid(
       let talk = talks.get(conversation);
       talks.delete(conversation);
       if (!talk) return;
-      let ended = talk.turns
-        .filter(isQuestion)
-        .map((turn) => show(talk, turn, false))
-        .filter(({ said }) => said !== "");
+      let ended = finishTalk(talk);
       if (ended.length) {
         past = [...past, ...ended].slice(-kept);
         save();
       }
       onChange();
+    },
+    /** One entry from the list, and the time stretch covering its question and answer in memory. */
+    forgetOne(id: string): { boopler: string; stretch: Stretch } | undefined {
+      let entry = past.find((one) => one.id === id);
+      if (entry) {
+        let to = entry.until;
+        if (to === undefined || to < entry.at) {
+          let next = [
+            ...past.filter(({ boopler }) => boopler === entry.boopler).map(({ at }) => at),
+            ...[...talks.values()]
+              .filter(({ boopler }) => boopler === entry.boopler)
+              .flatMap(({ startedAt, turns }) => [startedAt, ...turns.map(({ at }) => at)]),
+          ]
+            .filter((at) => at > entry.at)
+            .toSorted()[0];
+          let cap = Math.min(
+            Date.parse(entry.at) + legacyTurnMs,
+            next ? Date.parse(next) - 1 : Number.POSITIVE_INFINITY,
+          );
+          to = new Date(Math.max(Date.parse(entry.at), cap)).toISOString();
+        }
+        past = past.filter((one) => one.id !== id);
+        onChange();
+        save();
+        return { boopler: entry.boopler, stretch: { from: entry.at, to } };
+      }
+      for (let [conversation, talk] of talks) {
+        let index = talk.turns.findIndex((turn) => turn.id === id);
+        if (index === -1) continue;
+        let turn = talk.turns[index]!;
+        let isOpenTail =
+          index === talk.turns.length - 1 &&
+          (turn.answered.length === 0 || turn.answered.some(({ isOpen }) => isOpen));
+        let stretch: Stretch = isOpenTail
+          ? { from: turn.at }
+          : { from: turn.at, to: turn.until ?? turn.at };
+        let keptTurns = finishTalk(talk, id);
+        talks.delete(conversation);
+        if (keptTurns.length) past = [...past, ...keptTurns].slice(-kept);
+        onChange();
+        save();
+        return { boopler: talk.boopler, stretch };
+      }
+      return undefined;
     },
     /** Everything, or only what these have heard and said in this time. */
     forget(stretches?: ReadonlyMap<string, Stretch>) {

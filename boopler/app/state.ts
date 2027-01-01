@@ -465,7 +465,7 @@ export type Action =
   | { do: "remove"; id: Boopler["id"] }
   /** "Later", or "Done" once he has heard it. */
   | { do: "close-farewell"; id: Boopler["id"] }
-  | { do: "forget-said" }
+  | { do: "forget-said"; id?: string }
   | ConnectionAction
   | { do: "run-on"; ai: Ai }
   /** That the AI of this account doesn't train. It's the one that the page showed when somebody clicked. */

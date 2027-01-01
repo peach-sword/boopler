@@ -1114,6 +1114,52 @@ await check(
   },
 );
 
+await check(
+  "forgetting a single entry stretch removes its parts and extracts without taking neighbours",
+  async () => {
+    const { open, check: look, desktop, folder, later, moment } = await setUp();
+    const first = await open();
+    later(minute);
+    const e1From = moment();
+    await first.say(said("My bicycle is painted cobalt blue.", "A nice color for a bicycle."));
+    const e1To = moment();
+    later(minute);
+    await first.say(said("I prefer green tea in the morning.", "Green tea is a great choice."));
+    first.end();
+
+    const second = await open();
+    later(minute);
+    const e2From = moment();
+    await second.say(
+      said("How long does the train to Basel take?", "About fifty minutes from here."),
+    );
+    const e2To = moment();
+    later(minute);
+    await second.say(said("And what about the train to Lucerne?", "Roughly forty-five minutes."));
+    second.end();
+
+    // Forget entry 1 (now condensed into older extracts).
+    await desktop.forget(kitchen, { from: e1From, to: e1To });
+    const afterOlder = await open();
+    assert.doesNotMatch(wordsOf(afterOlder), /cobalt|bicycle/i);
+    assert.doesNotMatch(await textUnder(folder), /cobalt|bicycle/i);
+    assert.match(wordsOf(afterOlder), /green tea/i);
+    assert.match(wordsOf(afterOlder), /Basel/);
+    assert.match(wordsOf(afterOlder), /Lucerne/);
+
+    // Forget entry 2 (in latest parts) while `afterOlder` is still running: it must retire.
+    await desktop.forget(kitchen, { from: e2From, to: e2To });
+    await look();
+    assert.equal(afterOlder.retired.reason, "cleared");
+    assert.deepEqual(await afterOlder.say(trains[0]!), { saved: false, reason: "cleared" });
+    assert.doesNotMatch(await textUnder(folder), /Basel|fifty minutes/);
+    const fresh = await open();
+    assert.doesNotMatch(wordsOf(fresh), /Basel|fifty minutes/);
+    assert.match(wordsOf(fresh), /green tea/i);
+    assert.match(wordsOf(fresh), /Lucerne/);
+  },
+);
+
 await rm(root, { recursive: true, force: true });
 console.log(JSON.stringify({ passed, failed }));
 process.exit(failed ? 1 : 0);

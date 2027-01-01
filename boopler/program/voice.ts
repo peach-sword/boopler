@@ -2,7 +2,10 @@ import { AsyncLocalStorage } from "node:async_hooks";
 
 import { fixtureKey, officialAccount } from "../../companion/official/account.ts";
 import type { AskBackend } from "../../companion/official/backend-work.ts";
-import { createOfficialConversationEngine } from "../../companion/official/conversation-engine.ts";
+import {
+  createOfficialConversationEngine,
+  type OfficialConversationOptions,
+} from "../../companion/official/conversation-engine.ts";
 import {
   fixturePrices,
   startLiveFixture,
@@ -25,14 +28,14 @@ import {
 } from "../../companion/official/usage-store.ts";
 import { createProjectKeySearch } from "../../companion/official/web-search.ts";
 import { createConversationMemory } from "../../shared/memory/conversations.ts";
-import { createMemoryFiles } from "../../shared/memory/files.ts";
+import { createMemoryFiles, type MemoryOwner } from "../../shared/memory/files.ts";
 import type { Stretch } from "../../shared/memory/record.ts";
 import type { ConversationOwner } from "../../shared/v2-conversations.ts";
 import type { Connections } from "../../shared/connections/connections.ts";
 import { withConnections } from "../../shared/connections/hub.ts";
 import type { ToolHub } from "../../shared/tool-hub.ts";
 import type { ConversationObserver } from "../../shared/v3-parts.ts";
-import type { Place } from "../../shared/v3-words.ts";
+import type { Place, SpokenLanguage } from "../../shared/v3-words.ts";
 import type { Used } from "../app/state.ts";
 
 export type Log = (event: string, fields: Record<string, unknown>) => void;
@@ -45,9 +48,12 @@ export interface VoiceOptions {
   practice?: FixtureScript | undefined;
   isPaired: (owner: ConversationOwner) => boolean;
   /** He begins a conversation. This is what he must not know in it. */
-  hides: (owner: ConversationOwner) => readonly Stretch[];
+  hides: (owner: MemoryOwner) => readonly Stretch[];
   /** Whether his running one still knows something of that. */
-  isOutdated: (owner: ConversationOwner) => boolean;
+  isOutdated: (owner: MemoryOwner) => boolean;
+  defaultLanguage?: () => SpokenLanguage;
+  onNotesFiltered?: OfficialConversationOptions["onNotesFiltered"];
+  speak?: OfficialConversationOptions["speak"] | undefined;
   /** What people want from him, in their own words. */
   instructions: () => string;
   /** Where each of them is. */
@@ -130,6 +136,7 @@ export async function openVoice(options: VoiceOptions) {
     log,
   });
   let toolHub = watchedTools(withConnections(tools.hub, connections), onTool);
+  let memory = openMemory(options, account);
   let engine = createOfficialConversationEngine({
     endpoint,
     responses,
@@ -139,8 +146,11 @@ export async function openVoice(options: VoiceOptions) {
     toolHub,
     instructions,
     place: placeOf,
+    ...(options.defaultLanguage ? { defaultLanguage: options.defaultLanguage } : {}),
+    ...(options.onNotesFiltered ? { onNotesFiltered: options.onNotesFiltered } : {}),
+    ...(options.speak ? { speak: options.speak } : {}),
     payers,
-    memory: openMemory(options, account),
+    memory,
     log,
     record,
   });
@@ -150,6 +160,7 @@ export async function openVoice(options: VoiceOptions) {
     provider,
     ledger: usage.ledger,
     tools: tools.hub,
+    checkMemory: memory.check,
     /** What we tell him ourselves, with what he can do right now, and where this one is. */
     told: (boopler = "") =>
       liveInstructions(

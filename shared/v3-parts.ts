@@ -14,6 +14,8 @@ export type TranscriptPiece = {
   readonly isFinal: boolean;
   readonly isClosing: boolean;
   readonly utterance?: number;
+  // When this part began in memory, if it opened one there.
+  readonly at?: string;
 };
 
 const wordsOf = (text: string): Transcript =>
@@ -40,7 +42,7 @@ export const createPartRecorder = (observe: ConversationObserver) => {
   let hasNewUserWords = false;
 
   return {
-    hear: ({ role, text, isFinal, isClosing, utterance }: TranscriptPiece) => {
+    hear: ({ role, text, isFinal, isClosing, utterance, at }: TranscriptPiece) => {
       const known = open.get(role);
       const current = known ?? { part: (begun[role] += 1), text: "" };
       const isNewReply = role === "assistant" && !known;
@@ -55,6 +57,7 @@ export const createPartRecorder = (observe: ConversationObserver) => {
         state: isFinal ? "completed" : "partial",
         phase: isClosing ? "closing" : "open",
         ...(utterance === undefined ? {} : { utterance }),
+        ...(at === undefined ? {} : { at }),
         ...(isNewReply ? { newUserWords: hasNewUserWords } : {}),
         chars: spoken.length,
         ...(isFinal ? { words: wordsOf(spoken) } : {}),

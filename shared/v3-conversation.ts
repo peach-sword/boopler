@@ -4,6 +4,7 @@ import type {
   RetiredReason,
 } from "./memory/conversations.ts";
 import { createPartKeeper } from "./memory/parts.ts";
+import type { MemoryRecord, Stretch as MemoryStretch } from "./memory/record.ts";
 import { startupItems, type StartupItem } from "./memory/startup.ts";
 import { isConnectorTool } from "./mcp-client.ts";
 import { aboveAudibleFloor } from "./pcm.ts";
@@ -111,6 +112,7 @@ type AgentTurn = {
   running: boolean;
   progressAt: number;
   // When somebody began to say what it's about, and what they had heard by then.
+  utterance?: number;
   saidAt?: number;
   heard?: ReadonlyMap<string, string>;
   // What they've said, once it's known.
@@ -152,6 +154,7 @@ export type ConversationCoreOptions = {
   readonly toolHub?: ToolHub;
   // The saved memory of paired buttons. Without it every conversation starts fresh.
   readonly memory?: ConversationMemory;
+  readonly defaultLanguage?: SpokenLanguage;
   // After so long without a word, the host has the voice say that the work goes on. Without this, the
   // backend itself says what it does.
   readonly progressMs?: number;
@@ -199,6 +202,12 @@ export type CoreRequest =
   | { readonly kind: "nobody" };
 
 const refusal = (text: string): CoreToolReply => ({ success: false, text });
+const sentenceEnd = /[.!?…]["'»“”)]*$/u;
+
+const stretchOf = (earlier: Pick<MemoryRecord, "latest" | "older">): MemoryStretch | undefined => {
+  const times = [...earlier.older.notes, ...earlier.latest.parts].map(({ at }) => at).toSorted();
+  return times.length > 0 ? { from: times[0]!, to: times.at(-1)! } : undefined;
+};
 
 /**
  * What both editions share about one spoken conversation: tool calls, slow work, the goodbye and the
@@ -216,6 +225,7 @@ export const createConversationCore = ({
   events,
   toolHub,
   memory: savedMemory,
+  defaultLanguage = "en",
   progressMs = Number.POSITIVE_INFINITY,
   workStallMs = v3Limits.workStallMs,
   log,
@@ -231,7 +241,7 @@ export const createConversationCore = ({
   let utteranceCount = 0;
   let current: Utterance | undefined;
   let utterances: Utterance[] = [];
-  let language: SpokenLanguage = "en";
+  let language: SpokenLanguage = defaultLanguage;
   let dialogue: DialogueLine[] = [];
   let lastFragmentAt = 0;
   let butlerPart = "";
@@ -248,6 +258,8 @@ export const createConversationCore = ({
   let agent: AgentTurn | undefined;
   let questions: readonly Question[] = [];
   let lastServed = 0;
+  let actedUtterance = 0;
+  let unconfirmedChange = false;
   let progressCount = 0;
   let lastSpokenAt = 0;
   const runningTools = new Set<RunningTool>();
@@ -346,6 +358,7 @@ export const createConversationCore = ({
     };
     for (const utterance of utterances)
       if (utterance.finalAt !== undefined) utterance.answeredAt ??= at;
+    if (!agent?.running) unconfirmedChange = false;
     notes.sounds();
   };
 
@@ -430,12 +443,14 @@ export const createConversationCore = ({
   };
 
   const joinedTextOf = (last: Utterance) => {
-    const said = utterances.filter(({ number, whole }) => number <= last.number && whole);
+    const said = utterances.filter(
+      ({ number, whole }) => (number < last.number && whole) || number === last.number,
+    );
     let start = said.length - 1;
     while (start > 0) {
       const [before, after] = [said[start - 1]!, said[start]!];
       const spoke = before.answeredAt !== undefined && before.answeredAt < after.firstHeardAt;
-      if (after.firstHeardAt - before.finalAt! > joinedPauseMs || spoke) break;
+      if (after.firstHeardAt - before.finalAt! > joinedPauseMs || spoke || isEcho(before)) break;
       start -= 1;
     }
     return said
@@ -515,11 +530,12 @@ export const createConversationCore = ({
       cutAnswer();
     }
     const utterance = current;
-    parts?.hear({ ...piece, utterance: utterance.number });
     utterance.text = isFinal ? text.trim() || utterance.text : utterance.text + text;
     lastFragmentAt = now();
     if (!isFinal) utterance.wordsAt = lastFragmentAt;
-    note("user", text, isFinal, isFinal && isEcho(utterance));
+    if (began && !agent?.running) unconfirmedChange = false;
+    const at = note("user", text, isFinal, isFinal && isEcho(utterance));
+    parts?.hear({ ...piece, utterance: utterance.number, ...(at ? { at } : {}) });
     events.heard(began);
     if (isFinal) finalize(utterance, true);
   };
@@ -577,6 +593,7 @@ export const createConversationCore = ({
     if (request.number <= lastServed) return { kind: "handled" };
     const said = partsOf(request);
     const text = said.map((part) => part.text.trim()).join(" ");
+    turn.utterance = request.number;
     turn.saidAt ??= said[0]!.firstHeardAt;
     turn.heard ??= said[0]!.heard;
     turn.words = [turn.words, text].filter(Boolean).join(" ");
@@ -620,6 +637,8 @@ export const createConversationCore = ({
     }
     if (signal?.aborted) return refusal("This work was stopped.");
     const mayChange = effectOf(name) !== "read";
+    actedUtterance = Math.max(actedUtterance, turn.utterance ?? utteranceCount);
+    if (mayChange) unconfirmedChange = true;
     // A change that has begun goes on to its end. Otherwise nobody would know whether it happened, and it could happen twice.
     const stop = signal && !mayChange ? AbortSignal.any([work.signal, signal]) : work.signal;
     // A backend that hears the words by itself has never asked for them.
@@ -686,8 +705,9 @@ export const createConversationCore = ({
     if (!gate) {
       // Only the farewell is still shown.
       if (role === "assistant" && !isFinal) events.caption("assistant", text);
-      parts?.hear({ role, text, isFinal, isClosing: true });
-      return note(role, text, isFinal);
+      const at = note(role, text, isFinal);
+      parts?.hear({ role, text, isFinal, isClosing: true, ...(at ? { at } : {}) });
+      return;
     }
     if (role === "user") {
       if (!isFinal) events.caption(role, text);
@@ -698,8 +718,8 @@ export const createConversationCore = ({
       if (cutAt !== undefined && text.trim() && now() - cutAt > oldAnswerMs) cutAt = undefined;
       events.caption(role, text);
     }
-    parts?.hear({ role, text, isFinal, isClosing: false });
-    note(role, text, isFinal);
+    const at = note(role, text, isFinal);
+    parts?.hear({ role, text, isFinal, isClosing: false, ...(at ? { at } : {}) });
     if (!isFinal) {
       butlerPart += text;
       if (text.trim())
@@ -750,7 +770,57 @@ export const createConversationCore = ({
     const { state, retired } = opened;
     if (retired.aborted) forget();
     else retired.addEventListener("abort", forget, { once: true });
-    return { state, items: earlier ? startupItems(earlier, first) : first };
+    const loaded = earlier && stretchOf(earlier);
+    return {
+      state,
+      items: earlier ? startupItems(earlier, first) : first,
+      ...(loaded ? { stretch: loaded } : {}),
+    };
+  };
+
+  // Stops work from an ended provider session and reports what the replacement should handle
+  // without repeating any action. In-flight mutating tools stay running to completion.
+  const restart = (
+    isUserSpeaking: boolean,
+  ):
+    | { readonly kind: "answer"; readonly text: string }
+    | { readonly kind: "changed" }
+    | { readonly kind: "repeat" } => {
+    const active = current;
+    if (active && hasSpokenWords(active.text) && !isEcho(active))
+      language = spokenLanguageOf(active.text) ?? language;
+    let pending:
+      | { readonly kind: "answer"; readonly text: string }
+      | { readonly kind: "changed" }
+      | { readonly kind: "repeat" } = { kind: "repeat" };
+    if (unconfirmedChange) {
+      pending = { kind: "changed" };
+    } else {
+      const target =
+        active ?? utterances.findLast((utterance) => utterance.whole && !isEcho(utterance));
+      const ready =
+        target !== undefined &&
+        target.answeredAt === undefined &&
+        target.number > actedUtterance &&
+        !isEcho(target) &&
+        !isGoodbye(target.text) &&
+        (target !== active ||
+          (!isUserSpeaking &&
+            hasSpokenWords(target.text) &&
+            (agent?.running === true || sentenceEnd.test(target.text.trim()))));
+      if (ready) pending = { kind: "answer", text: joinedTextOf(target) };
+    }
+    dialogue = [];
+    questions = [];
+    const changing = [...runningTools].filter(({ mayChange }) => mayChange);
+    openChanges = [...openChanges, ...changing.map(({ done }) => done)];
+    if (runningTools.size > 0 && changing.length === 0) {
+      work.abort(new Error("work cancelled"));
+      work = new AbortController();
+    }
+    stopAgent();
+    if (pending.kind !== "answer") lastServed = utteranceCount;
+    return pending;
   };
 
   const cancelWork = () => {
@@ -822,6 +892,7 @@ export const createConversationCore = ({
         if (question.place !== undefined && place >= question.place) question.heardAt ??= now();
     },
     cancelWork,
+    restart,
     settleWork,
     // The voice says goodbye by itself. Only what was cancelled, nobody else would tell.
     farewell: async (isClosing: () => boolean) => {

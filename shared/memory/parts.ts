@@ -63,18 +63,20 @@ export const createPartKeeper = ({
   };
 
   return {
-    hear: ({ source, text, isFinal, utterance, leaveOut }: HeardPiece) => {
-      if (!open.has(source) && !text.trim()) return;
+    hear: ({ source, text, isFinal, utterance, leaveOut }: HeardPiece): string | undefined => {
+      if (!open.has(source) && !text.trim()) return undefined;
       const part = open.get(source) ?? begin(source, utterance);
+      const { at } = part;
       part.leaveOut ??= leaveOut;
       if (!isFinal) {
         part.text += text;
-        return;
+        return at;
       }
       part.text = text.trim() || part.text;
       open.delete(source);
       handOver(part);
       part.text = "";
+      return at;
     },
     // Boopler's sound began anew.
     sounds: () => {

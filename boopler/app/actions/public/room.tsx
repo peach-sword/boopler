@@ -62,6 +62,7 @@ function primaryStatus({ battery, isMissing, light }: Boopler, { him }: Texts) {
 }
 
 export const troubleText = (ai: Ai, code: FailureCode, { trouble: text }: Texts) => {
+  if (code === "content-filtered") return text.contentFiltered;
   if (code === "provider-unavailable" || code === "open-timeout")
     return ai === "local" ? text.notHere : text.offline;
   if (code === "usage-stopped") return ai === "chatgpt" ? text.planLimit : text.money;

@@ -85,6 +85,7 @@ export const failureCodes = [
   "account-changed",
   "usage-stopped",
   "activity-unsupported",
+  "content-filtered",
   "provider-ended",
   "provider-error",
   "input-backlog",

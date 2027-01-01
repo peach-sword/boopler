@@ -1875,6 +1875,7 @@ const checks: readonly (readonly [name: string, run: () => Promise<void>])[] = [
     async () => {
       const cases: readonly (readonly [ClientProblem, (room: Room) => void | Promise<void>])[] = [
         ["interrupted", (room) => room.events().failed("provider-ended")],
+        ["content-filtered", (room) => room.events().failed("content-filtered")],
         ["account", (room) => room.events().failed("account-changed")],
         ["usage", (room) => room.events().failed("usage-stopped")],
         ["connection-lost", (room) => room.sockets.at(-1)!.cut()],

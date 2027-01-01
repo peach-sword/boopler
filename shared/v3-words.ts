@@ -133,4 +133,16 @@ export const hostWords = {
     en: "I stopped, but I don't know yet if the last change went through. Goodbye.",
     de: "Ich habe gestoppt, weiss aber noch nicht, ob die letzte Änderung durchging. Bis bald.",
   },
+  sayAgain: {
+    en: "Sorry, could you say that again?",
+    de: "Entschuldigung, kannst du das noch einmal sagen?",
+  },
+  restartedChanged: {
+    en: "Sorry, the connection restarted, so I didn't repeat that. Please check if it went through.",
+    de: "Entschuldigung, die Verbindung wurde neu gestartet, darum habe ich das nicht noch einmal gemacht. Schau bitte kurz nach, ob es geklappt hat.",
+  },
+  contentFiltered: {
+    en: "OpenAI has stopped the conversation.",
+    de: "OpenAI hat das Gespräch beendet.",
+  },
 } as const satisfies Readonly<Record<string, Phrase | readonly Phrase[]>>;

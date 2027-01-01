@@ -155,6 +155,7 @@ export const logCodes = [
   "superseded",
   "account",
   "usage",
+  "content-filtered",
   "provider",
   "interrupted",
   "busy",

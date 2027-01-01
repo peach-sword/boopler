@@ -63,6 +63,7 @@ export type ClientProblem =
   | "superseded"
   | "account"
   | "usage"
+  | "content-filtered"
   | "provider"
   | "interrupted";
 
@@ -226,6 +227,7 @@ const problemOf = (code: string | undefined): ClientProblem => {
   if (code === "account-changed") return "account";
   if (code === "usage-stopped") return "usage";
   if (code === "activity-unsupported") return "unsupported";
+  if (code === "content-filtered") return "content-filtered";
   if (code === "open-timeout" || code === "provider-unavailable") return "provider";
   return "interrupted";
 };

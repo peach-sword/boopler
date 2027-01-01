@@ -1,8 +1,10 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
 import type { ConversationMemory } from "../../shared/memory/conversations.ts";
+import type { MemoryOwner } from "../../shared/memory/files.ts";
+import type { Stretch } from "../../shared/memory/record.ts";
 import type { StartupItem } from "../../shared/memory/startup.ts";
-import { createPcmFrameChunker } from "../../shared/pcm.ts";
+import { aboveAudibleFloor, createPcmFrameChunker, int16ToBytes } from "../../shared/pcm.ts";
 import { streamLimits } from "../../shared/v2-protocol.ts";
 import type { ToolHub } from "../../shared/tool-hub.ts";
 import { createConversationCore, within } from "../../shared/v3-conversation.ts";
@@ -15,7 +17,7 @@ import {
 } from "../../shared/v3-engine.ts";
 import type { ConversationObserver } from "../../shared/v3-parts.ts";
 import { v3Limits, type FailureCode } from "../../shared/v3-protocol.ts";
-import type { Place } from "../../shared/v3-words.ts";
+import { hostWords, type Place, type SpokenLanguage } from "../../shared/v3-words.ts";
 import { fixtureKey } from "./account.ts";
 import { createBackendWork, type AskBackend } from "./backend-work.ts";
 import { createLiveAgent } from "./live-agent.ts";
@@ -58,6 +60,16 @@ export type OfficialConversationOptions = {
   readonly instructions?: () => string;
   // Where this Boopler is. Asked again for everything that somebody wants, because they can move him.
   readonly place?: (boopler: string) => Place | undefined;
+  readonly defaultLanguage?: () => SpokenLanguage;
+  readonly onNotesFiltered?: (
+    owner: Pick<MemoryOwner, "deviceId" | "account">,
+    stretch: Stretch,
+  ) => void;
+  readonly speak?: (
+    text: string,
+    language: SpokenLanguage,
+    signal: AbortSignal,
+  ) => AsyncIterable<Int16Array>;
   readonly progressMs?: number;
   readonly workStallMs?: number;
   readonly limits?: LiveLimits;
@@ -68,8 +80,22 @@ export type OfficialConversationOptions = {
 
 // OpenAI takes 500 tokens for one update.
 const maxSpokenChars = 1_200;
+const speakingNowMs = 400;
+const noticeMs = 6_000;
+const retryWorkId = "content-filter-retry";
+const retryPrompt =
+  "Answer the person's message above briefly in their language, or delegate if it needs a tool. Do not mention a restart.";
+
+const framesOf = (chunker: ReturnType<typeof createPcmFrameChunker>, pcm16: Uint8Array) =>
+  Array.from({ length: Math.ceil(pcm16.byteLength / streamLimits.frameBytes) }, (_, index) =>
+    pcm16.subarray(index * streamLimits.frameBytes, (index + 1) * streamLimits.frameBytes),
+  ).flatMap(chunker.push);
 
 const isMoney = (code: string) => /quota|billing|spend|credit|payment/.test(code);
+
+export const isContentFilter = ({ code, detail }: Pick<LiveFault, "code" | "detail">) =>
+  (code === "provider-closed" && detail === "content") ||
+  (code === "start-refused" && detail === "content_filter");
 
 // What a fault of the voice session means for the person at the button.
 export const failureFor = (
@@ -87,6 +113,7 @@ export const failureFor = (
     "unexpected-backend",
   ];
   if (stopsMoney.includes(code) || isMoney(detail)) return "usage-stopped";
+  if (isContentFilter({ code, detail })) return "content-filtered";
   if (!opened) return "provider-unavailable";
   if (code === "disconnected" || code === "provider-closed") return "provider-ended";
   return code === "input-stalled" ? "input-stalled" : "provider-error";
@@ -117,10 +144,20 @@ const createOfficialConversation = (
   const place = () => options.place?.(options.deviceId);
   const { provider } = connectionFor(endpoint, fixtureKey);
   const lifetime = new AbortController();
+  const conversationStartedAt = new Date().toISOString();
+  const allSessions: LiveConversation[] = [];
   let live: LiveConversation | undefined;
+  let openingSession: LiveConversation | undefined;
   let isOpen = false;
+  let hasRetried = false;
+  let retrying: Promise<void> | undefined;
+  let isStoppingAfterFilter = false;
+  let loadedStretch: Stretch | undefined;
   let remembered: readonly StartupItem[] = [];
   let backend: AskBackend | undefined;
+  let lastLoudMicAt = Number.NEGATIVE_INFINITY;
+  let lastPlayedPlace = 0;
+  let playedWaiter: (() => void) | undefined;
   // Before the session opens nothing can be paid for.
   const ask: AskBackend = async (...work) => backend?.(...work);
   // Only what this very Boopler may use.
@@ -159,6 +196,9 @@ const createOfficialConversation = (
     events,
     ...(paidHub === undefined ? {} : { toolHub: paidHub }),
     ...(memory === undefined ? {} : { memory }),
+    ...(options.defaultLanguage === undefined
+      ? {}
+      : { defaultLanguage: options.defaultLanguage() }),
     // Told to, OpenAI's text model still writes nothing beside its tool calls. So the host speaks.
     progressMs: options.progressMs ?? 8_000,
     ...(options.workStallMs === undefined ? {} : { workStallMs: options.workStallMs }),
@@ -195,12 +235,163 @@ const createOfficialConversation = (
     return answer;
   }
 
-  const chunker = createPcmFrameChunker();
-  // OpenAI sends a tenth of a second at a time, more than the chunker takes at once.
-  const framesOf = (pcm16: Uint8Array) =>
-    Array.from({ length: Math.ceil(pcm16.byteLength / streamLimits.frameBytes) }, (_, index) =>
-      pcm16.subarray(index * streamLimits.frameBytes, (index + 1) * streamLimits.frameBytes),
-    ).flatMap(chunker.push);
+  const hideNotes = (stretch: Stretch) =>
+    options.onNotesFiltered?.({ deviceId: options.deviceId, account }, stretch);
+
+  const stopAfterFilter = async (fault: LiveFault) => {
+    if (isStoppingAfterFilter) return;
+    isStoppingAfterFilter = true;
+    hideNotes({ from: conversationStartedAt, to: new Date().toISOString() });
+    events.work(retryWorkId, false);
+    const sentence = hostWords.contentFiltered[core.language()];
+    if (isOpen && core.isTaking()) {
+      events.caption("assistant", sentence);
+      if (options.speak) {
+        const stopSpeak = AbortSignal.any([lifetime.signal, AbortSignal.timeout(noticeMs)]);
+        const chunker = createPcmFrameChunker();
+        let lastPlace = 0;
+        const send = (frame: Uint8Array) => {
+          const atPlace = events.audio(frame, { kind: "other" });
+          if (atPlace > 0) lastPlace = atPlace;
+        };
+        try {
+          for await (const samples of options.speak(sentence, core.language(), stopSpeak)) {
+            if (stopSpeak.aborted || !core.isTaking()) break;
+            for (const frame of framesOf(chunker, int16ToBytes(samples))) send(frame);
+          }
+          if (!stopSpeak.aborted && core.isTaking())
+            for (const frame of chunker.flush()) send(frame);
+          if (lastPlace > 0 && !stopSpeak.aborted && core.isTaking()) {
+            await new Promise<void>((resolve) => {
+              const done = () => {
+                if (lastPlayedPlace < lastPlace && !stopSpeak.aborted && core.isTaking()) return;
+                playedWaiter = undefined;
+                stopSpeak.removeEventListener("abort", done);
+                resolve();
+              };
+              playedWaiter = done;
+              stopSpeak.addEventListener("abort", done, { once: true });
+              done();
+            });
+          }
+        } catch {
+          // Still end cleanly below if local voice isn't available.
+        }
+      }
+    }
+    if (core.isTaking()) fail("content-filtered", fault.code, fault.detail);
+  };
+
+  const startSession = (
+    sessionConversation: string,
+    history: readonly StartupItem[],
+  ): LiveConversation => {
+    const { signal } = lifetime;
+    const chunker = createPcmFrameChunker();
+    let sawContentFilter = false;
+    const session = openLiveConversation({
+      endpoint,
+      conversation: sessionConversation,
+      store,
+      allowance: options.allowance,
+      instructions: liveInstructions(appBackend(tools()), own, place()),
+      history,
+      ...(options.limits === undefined ? {} : { limits: options.limits }),
+      log: (event, fields) => options.log(event, { conversationId, generation, ...fields }),
+      events: {
+        onAudio: (pcm16) => {
+          if (live !== session || isStoppingAfterFilter) return;
+          sawContentFilter = false;
+          for (const frame of framesOf(chunker, pcm16)) core.hearProvider(frame);
+        },
+        onTranscript: ({ speaker, text }) => {
+          if (live !== session || isStoppingAfterFilter) return;
+          sawContentFilter = false;
+          parts.piece(speaker, text);
+        },
+        onDelegation: (delegation) => {
+          if (live !== session || isStoppingAfterFilter) return;
+          agent.delegated(delegation);
+        },
+        onFault: (fault) => {
+          if (live !== session) return;
+          if (!fault.fatal) {
+            if (fault.code === "provider-error" && fault.detail === "content_filter")
+              sawContentFilter = true;
+            return;
+          }
+          if (session === openingSession || !core.isTaking() || !isOpen) return;
+          if (isContentFilter(fault) || (sawContentFilter && fault.code === "disconnected"))
+            void onFilterFault(session, fault);
+          else fail(failureFor(fault, true), fault.code, fault.detail);
+        },
+      },
+    });
+    live = session;
+    allSessions.push(session);
+    const stop = () => void session.close();
+    signal.addEventListener("abort", stop, { once: true });
+    if (signal.aborted) stop();
+    const work = createBackendWork({
+      live: session,
+      usage: store.live,
+      provider,
+      responses: options.responses,
+      look: core.look,
+    });
+    backend = work.ask;
+    track(session.closed.then(work.settled).then(store.flushed));
+    return session;
+  };
+
+  // On the first content-filter stop, open one clean replacement session without saved notes.
+  const onFilterFault = async (session: LiveConversation, fault: LiveFault) => {
+    if (live !== session || !core.isTaking() || lifetime.signal.aborted || isStoppingAfterFilter)
+      return;
+    if (hasRetried) return stopAfterFilter(fault);
+    hasRetried = true;
+    if (loadedStretch) hideNotes(loadedStretch);
+    remembered = [];
+    const pending = core.restart(performance.now() - lastLoudMicAt < speakingNowMs);
+    parts.end();
+    events.work(retryWorkId, true);
+
+    const history: readonly StartupItem[] =
+      pending.kind === "answer" ? [{ role: "user", text: pending.text }] : [];
+    const next = startSession(`${conversationId}:retry`, history);
+    openingSession = next;
+    const done = (async () => {
+      try {
+        await next.ready;
+      } catch (error) {
+        if (lifetime.signal.aborted || !core.isTaking() || isStoppingAfterFilter) return;
+        const nextFault = error instanceof LiveError ? error.fault : undefined;
+        if (nextFault && isContentFilter(nextFault)) return stopAfterFilter(nextFault);
+        fail(
+          nextFault ? failureFor(nextFault, true) : "provider-ended",
+          nextFault?.code ?? "retry-failed",
+          nextFault?.detail,
+        );
+        return;
+      } finally {
+        if (openingSession === next) openingSession = undefined;
+        events.work(retryWorkId, false);
+      }
+      if (lifetime.signal.aborted || !core.isTaking() || live !== next) return;
+      core.log("content-filter-restarted", { pending: pending.kind });
+      if (pending.kind === "answer") next.update("commentary", retryPrompt);
+      else
+        say(
+          (pending.kind === "changed" ? hostWords.restartedChanged : hostWords.sayAgain)[
+            core.language()
+          ],
+        );
+    })().finally(() => {
+      if (retrying === done) retrying = undefined;
+    });
+    retrying = done;
+  };
+
   const open = async () => {
     const startedAt = performance.now();
     const { signal } = lifetime;
@@ -211,42 +402,35 @@ const createOfficialConversation = (
       const isKept = await core.checkMemory();
       signal.throwIfAborted();
       if (!isKept) throw new ConversationError("internal", "the memory was cleared");
+      loadedStretch = saved.stretch;
       remembered = saved.items;
-      const session = openLiveConversation({
-        endpoint,
-        conversation: conversationId,
-        store,
-        allowance: options.allowance,
-        instructions: liveInstructions(appBackend(tools()), own, place()),
-        history: saved.items,
-        ...(options.limits === undefined ? {} : { limits: options.limits }),
-        log: (event, fields) => options.log(event, { conversationId, generation, ...fields }),
-        events: {
-          onAudio: (pcm16) => {
-            for (const frame of framesOf(pcm16)) core.hearProvider(frame);
-          },
-          onTranscript: ({ speaker, text }) => parts.piece(speaker, text),
-          onDelegation: agent.delegated,
-          onFault: (fault) => {
-            if (fault.fatal && core.isTaking() && isOpen)
-              fail(failureFor(fault, true), fault.code, fault.detail);
-          },
-        },
-      });
-      live = session;
-      const stop = () => void session.close();
-      signal.addEventListener("abort", stop, { once: true });
-      if (signal.aborted) stop();
-      const work = createBackendWork({
-        live: session,
-        usage: store.live,
-        provider,
-        responses: options.responses,
-        look: core.look,
-      });
-      backend = work.ask;
-      track(session.closed.then(work.settled).then(store.flushed));
-      const { reported } = await session.ready;
+      let memoryState = saved.state;
+      let session = startSession(conversationId, saved.items);
+      openingSession = session;
+      let reported;
+      try {
+        ({ reported } = await session.ready);
+      } catch (error) {
+        if (
+          !signal.aborted &&
+          !hasRetried &&
+          error instanceof LiveError &&
+          isContentFilter(error.fault)
+        ) {
+          hasRetried = true;
+          if (loadedStretch) hideNotes(loadedStretch);
+          remembered = [];
+          memoryState = "fresh";
+          core.log("content-filter-restarted", { pending: "startup" });
+          session = startSession(`${conversationId}:retry`, []);
+          openingSession = session;
+          ({ reported } = await session.ready);
+        } else {
+          throw error;
+        }
+      } finally {
+        openingSession = undefined;
+      }
       signal.throwIfAborted();
       isOpen = true;
       core.begin();
@@ -254,11 +438,11 @@ const createOfficialConversation = (
         requestedModel: liveModel,
         reportedModel: reported.model,
         tools: tools().length,
-        memoryItems: saved.items.length,
+        memoryItems: remembered.length,
         ownInstructions: own.length,
         openMs: Math.round(performance.now() - startedAt),
       });
-      return { memory: saved.state };
+      return { memory: memoryState };
     } catch (error) {
       const reason: unknown = signal.aborted ? signal.reason : error;
       const failure =
@@ -285,13 +469,19 @@ const createOfficialConversation = (
       core.cancelWork();
       isOpen = false;
       lifetime.abort(new ConversationError("internal", "conversation closed"));
+      playedWaiter?.();
       const settled = core.settleWork();
       await opened.catch(() => undefined);
-      // The person doesn't wait for the last usage: the session goes on until it's on record.
+      await retrying?.catch(() => undefined);
+      // The person doesn't wait for the last usage: the sessions go on until they're on record.
       const confirmed =
-        live === undefined ||
-        (await within(live.close(), v3Limits.providerCloseMs, () => new Error("late")).then(
-          ({ reason }) => reason !== "unconfirmed",
+        allSessions.length === 0 ||
+        (await within(
+          Promise.all(allSessions.map((session) => session.close())),
+          v3Limits.providerCloseMs,
+          () => new Error("late"),
+        ).then(
+          (results) => results.every(({ reason }) => reason !== "unconfirmed"),
           () => false,
         ));
       parts.end();
@@ -306,9 +496,15 @@ const createOfficialConversation = (
   return {
     opened,
     appendAudio: async (pcm16) => {
-      if (isOpen && core.isTaking()) live?.sendAudio(pcm16);
+      if (aboveAudibleFloor(pcm16)) lastLoudMicAt = performance.now();
+      if (retrying) await retrying;
+      if (isOpen && core.isTaking() && !isStoppingAfterFilter) live?.sendAudio(pcm16);
     },
-    played: core.played,
+    played: (atPlace, cleared) => {
+      lastPlayedPlace = atPlace;
+      playedWaiter?.();
+      core.played(atPlace, cleared);
+    },
     cancelWork: core.cancelWork,
     farewell: () => core.farewell(() => closing !== undefined),
     close,

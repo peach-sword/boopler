@@ -26,6 +26,7 @@ export async function openTextVoice(options: TextVoiceOptions) {
   let { placeOf, profileDir, record, search, textAi, whyNot } = options;
   let tools = await openOfficialTools({ profileDir, account, search, readsWeb: true, log });
   let toolHub = watchedTools(withConnections(tools.hub, connections, whyNot), onTool);
+  let memory = openMemory(options, account);
   let engine = createComputerVoiceEngine({
     ai: textAi,
     ears,
@@ -34,13 +35,14 @@ export async function openTextVoice(options: TextVoiceOptions) {
     toolHub,
     instructions,
     place: placeOf,
-    memory: openMemory(options, account),
+    memory,
     log,
     record,
   });
   return {
     engine,
     tools: tools.hub,
+    checkMemory: memory.check,
     /** After somebody has connected a service or changed what he should know. */
     prepare: engine.prepare,
     told: (boopler = "") =>

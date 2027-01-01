@@ -14,6 +14,7 @@ import type { AskBackend } from "./backend-work.ts";
 import { fixtureKey, officialAccount } from "./account.ts";
 import { notifyCompanion } from "./control.ts";
 import { createOfficialConversationEngine } from "./conversation-engine.ts";
+import { openHiddenNotes } from "./hidden-notes.ts";
 import { earlyAnswerSetting } from "./early-answer.ts";
 import { fixturePrices, startLiveFixture } from "./live-fixture.ts";
 import {
@@ -217,6 +218,9 @@ const conversationRoute = async (
     log,
   });
   let isPaired: ((owner: ConversationOwner) => boolean) | undefined;
+  const hiddenNotes = await openHiddenNotes(profileDir, (error) =>
+    log("hidden-notes-error", { reason: error instanceof Error ? error.message : String(error) }),
+  );
   const engine = createOfficialConversationEngine({
     endpoint,
     responses,
@@ -225,10 +229,12 @@ const conversationRoute = async (
     allowance: () => monthAllowance(usage.ledger(), { provider, now: new Date() }),
     toolHub: tools.hub,
     payers,
+    onNotesFiltered: (owner, stretch) => hiddenNotes.hide(owner, stretch),
     // The same files the desktop's Memory view shows and clears.
     memory: createConversationMemory({
       files: createMemoryFiles({ profileDir, edition: "official" }),
       owns: (owner) => isPaired?.(owner) === true && owner.account === account,
+      hides: (owner) => hiddenNotes.hides(owner),
       log,
     }),
     log,
@@ -245,6 +251,7 @@ const conversationRoute = async (
       await engine.closeAll();
       await tools.close();
       await usage.close();
+      await hiddenNotes.saved();
     },
     facts: {
       model: liveModel,
