@@ -85,7 +85,14 @@ export const liveInstructions = (backend = noBackend, own = "", place?: Place) =
 export const instructionsFit = (instructions: string) =>
   instructions.trim() !== "" && bytesOf(instructions) <= instructionBytes;
 
-export const liveSettings = (instructions: string, history: readonly LiveMessage[]) =>
+// OpenAI's own default.
+export const firstVoice = "marin";
+
+export const liveSettings = (
+  instructions: string,
+  history: readonly LiveMessage[],
+  voice: string = firstVoice,
+) =>
   ({
     model: liveModel,
     instructions,
@@ -95,7 +102,7 @@ export const liveSettings = (instructions: string, history: readonly LiveMessage
       content: [{ type: role === "assistant" ? "output_text" : "input_text", text }],
     })),
     speech_eagerness: liveEagerness,
-    audio: { format: { type: "audio/pcm", rate: liveSampleRate }, output: { voice: "marin" } },
+    audio: { format: { type: "audio/pcm", rate: liveSampleRate }, output: { voice } },
     delegation: { type: "client" },
     store: false,
   }) as const;

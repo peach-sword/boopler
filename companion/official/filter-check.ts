@@ -17,6 +17,7 @@ import {
   type OfficialConversationOptions,
 } from "./conversation-engine.ts";
 import { openHiddenNotes } from "./hidden-notes.ts";
+import { field } from "./live-protocol.ts";
 import { fixturePrices, startLiveFixture, type FixtureScript } from "./live-fixture.ts";
 import { monthAllowance } from "./month-allowance.ts";
 import { realtimeModel } from "./realtime.ts";
@@ -43,6 +44,9 @@ const allMemoryText = async (profileDir: string) => {
 
 const sessionStarts = (received: readonly Readonly<Record<string, unknown>>[]) =>
   received.filter(({ type }) => type === "session.start");
+
+const startVoices = (received: readonly Readonly<Record<string, unknown>>[]) =>
+  sessionStarts(received).map(({ session }) => field(session, "audio", "output", "voice"));
 
 const startInputs = (event: Readonly<Record<string, unknown>>) => {
   const session = event.session as {
@@ -73,12 +77,14 @@ const openHarness = async ({
   defaultLanguage = "en",
   toolHub,
   speak,
+  voice,
 }: {
   profileDir: string;
   script: FixtureScript;
   defaultLanguage?: SpokenLanguage;
   toolHub?: ToolHub;
   speak?: OfficialConversationOptions["speak"];
+  voice?: () => string;
 }) => {
   await mkdir(profileDir, { recursive: true, mode: 0o700 });
   const fixture = startLiveFixture(script);
@@ -107,6 +113,7 @@ const openHarness = async ({
     defaultLanguage: () => defaultLanguage,
     onNotesFiltered: (owner, stretch) => hiddenNotes.hide(owner, stretch),
     ...(speak ? { speak } : {}),
+    ...(voice ? { voice } : {}),
   });
 
   const views: ClientView[] = [];
@@ -227,6 +234,92 @@ const check = async (name: string, run: () => Promise<void>) => {
     console.log(error instanceof Error ? error.stack : error);
   }
 };
+
+await check(
+  "another voice counts from the next conversation, also if a content filter restarts this one",
+  async () => {
+    let voice = "marin";
+    const h = await openHarness({
+      profileDir: join(root, "case-voice"),
+      voice: () => voice,
+      script: {
+        conversations: [
+          [
+            { atMs: 120, hear: "What is the capital of France?" },
+            { atMs: 300, error: "content_filter", ends: "content" },
+          ],
+          [{ atMs: 200, say: "The capital of France is Paris." }],
+          [{ atMs: 200, say: "Hello." }],
+        ],
+      },
+    });
+    const starts = (count: number) =>
+      waitFor(() => startVoices(h.fixture.received()).length === count, `start ${count}`);
+    try {
+      h.client.tap();
+      await starts(1);
+      voice = "cedar";
+      await starts(2);
+      await waitFor(() => h.captions.some(({ text }) => text.includes("Paris")), "the answer");
+      await Bun.sleep(250);
+      h.client.tap();
+      await waitFor(() => !h.client.busy(), "the end");
+      await Bun.sleep(250);
+      h.client.tap();
+      await starts(3);
+      assert.deepEqual(startVoices(h.fixture.received()), ["marin", "marin", "cedar"]);
+    } finally {
+      await h.close();
+    }
+  },
+);
+
+await check(
+  "a voice that OpenAI doesn't have any more becomes Marin, and isn't asked for again",
+  async () => {
+    const h = await openHarness({
+      profileDir: join(root, "case-voice-gone"),
+      voice: () => "gone",
+      script: { startRefused: ["forbidden"], conversations: [[{ atMs: 200, say: "Hello." }]] },
+    });
+    try {
+      for (const starts of [2, 3]) {
+        h.client.tap();
+        await waitFor(() => startVoices(h.fixture.received()).length === starts, "a start");
+        await waitFor(() => h.lights().at(-1) === "listening", "he listens");
+        await Bun.sleep(250);
+        h.client.tap();
+        await waitFor(() => !h.client.busy(), "the end");
+        await Bun.sleep(250);
+      }
+      assert.deepEqual(startVoices(h.fixture.received()), ["gone", "marin", "marin"]);
+      assert.ok(h.endedMessages.every(({ reason }) => reason === "tap"));
+    } finally {
+      await h.close();
+    }
+  },
+);
+
+await check(
+  "if OpenAI refuses Marin, too, it wasn't the voice, and he stops after two tries",
+  async () => {
+    const h = await openHarness({
+      profileDir: join(root, "case-voice-refused"),
+      voice: () => "cedar",
+      script: { startRefused: ["forbidden", "forbidden"], conversations: [[]] },
+    });
+    try {
+      h.client.tap();
+      await waitFor(() => startVoices(h.fixture.received()).length === 2, "the second try");
+      await waitFor(() => !h.client.busy(), "the end");
+      await Bun.sleep(250);
+      assert.deepEqual(startVoices(h.fixture.received()), ["cedar", "marin"]);
+      assert.ok(!h.lights().includes("listening"));
+    } finally {
+      await h.close();
+    }
+  },
+);
 
 await check(
   "content filter retries once without saved notes, answers known question, hides old notes on future starts, counts both sessions in usage",

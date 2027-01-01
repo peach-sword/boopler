@@ -158,6 +158,7 @@ export type LiveOptions = {
   readonly instructions?: string;
   // The connection is made at once, and the session that costs something only begins after this.
   readonly sure?: Promise<void> | undefined;
+  readonly voice?: string;
   readonly history?: readonly LiveMessage[];
   readonly events?: LiveEvents;
   readonly log?: (event: string, fields: Record<string, string | number | boolean>) => void;
@@ -195,6 +196,7 @@ export const openLiveConversation = ({
   instructions = liveInstructions(),
   history = [],
   sure,
+  voice,
   events = {},
   log = () => undefined,
   limits: { startMs, finalizeMs } = liveLimits,
@@ -204,7 +206,7 @@ export const openLiveConversation = ({
   ready.promise.catch(() => undefined);
   const closed = Promise.withResolvers<LiveResult>();
   const { url, key, provider } = connectionFor(endpoint, fixtureKey);
-  const settings = liveSettings(instructions, history);
+  const settings = liveSettings(instructions, history, voice);
   const asked = describeSettings(settings);
 
   let phase: Phase = "connecting";

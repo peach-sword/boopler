@@ -644,6 +644,29 @@ export const en = {
         failed: "That didn't work. Try it once more.",
       },
     },
+    /** What he sounds like, see `voices` in `state.ts`. */
+    voices: {
+      title: "Voice",
+      his: (name: string) => `His voice: ${name}`,
+      play: (name: string) => `Listen to ${name}`,
+      stop: (name: string) => `Stop ${name}`,
+      /** He says that when somebody listens to a voice. OpenAI's are files, so they have to be made again after a change. */
+      sample: "Hi! This is how I sound. What can I do for you?",
+      line: "It counts from the next conversation. All voices are made by a computer.",
+      wrong: "That didn't work. Try it once more.",
+      about: {
+        own: "Your own voice",
+        jonas: "Young man, relaxed",
+        vera: "Woman, calm",
+        marin: "Woman, OpenAI's usual one",
+        cedar: "Man",
+        juni: "Woman, made for German",
+        nuri: "Woman, made for German",
+        flitz: "Man, made for German",
+        gleam: "Woman, American",
+        meridian: "Man, American",
+      },
+    },
     /** Where people's words go. */
     words: "Your words",
     where: {

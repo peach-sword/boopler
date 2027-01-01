@@ -40,7 +40,7 @@ for (let files of ["app/**/public/**", "../shared/rooms/pictures/*"])
       let { imports = {}, scopes = {} } = entry.importMap;
       let later = [imports, ...Object.values(scopes)].flatMap((all) => Object.values(all));
       for (let href of [entry.href, ...entry.preloads, ...later]) wanted.add(href);
-    } else if (/\.(css|avif|svg|woff2)$/.test(file)) {
+    } else if (/\.(css|avif|svg|woff2|mp3)$/.test(file)) {
       hrefs[file] = await assets.getHref(file);
       wanted.add(hrefs[file]);
     }

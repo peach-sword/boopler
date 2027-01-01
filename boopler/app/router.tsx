@@ -12,7 +12,15 @@ import { texts } from "./locales/texts.ts";
 import { routes } from "./routes.ts";
 import type { Software } from "./software.ts";
 import { maxPictureBytes } from "../program/own-pictures.ts";
-import { isView, languages, type Action, type Answer, type Language, type State } from "./state.ts";
+import {
+  isView,
+  languages,
+  voices,
+  type Action,
+  type Answer,
+  type Language,
+  type State,
+} from "./state.ts";
 
 const notFound = () => new Response("Not Found", { status: 404 });
 
@@ -89,6 +97,20 @@ export function createPage(software: Software) {
           let picture = software.picture(params.name);
           return picture
             ? new Response(picture, { headers: { ...headers, "Content-Type": "image/webp" } })
+            : notFound();
+        },
+        async voice({ params: { language: asked, name, of }, request }) {
+          let language = languages.find((one) => one === asked);
+          if (!language) return notFound();
+          // OpenAI would want money for each click, so these are always the same few sounds.
+          if (voices.openai.some((one) => of === "openai" && one === name)) {
+            let file = await assets.getHref(`app/actions/public/voices/${name}-${language}.mp3`);
+            return (await assets.fetch(new Request(new URL(file, request.url)))) ?? notFound();
+          }
+          let text = texts[language].runsOn.voices.sample;
+          let sound = of === "computer" ? await software.sayAs(name, text, language) : undefined;
+          return sound
+            ? new Response(sound, { headers: { ...headers, "Content-Type": "audio/wav" } })
             : notFound();
         },
         async takePicture({ params, request }) {

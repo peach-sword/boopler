@@ -53,6 +53,8 @@ type Setup = {
   readonly mustForget?: () => boolean;
   /** In which room he is. */
   readonly where?: () => Where;
+  /** What he sounds like. */
+  readonly voice?: () => string;
   /** The tools only change something after a yes, such as a calendar that deletes an appointment. */
   readonly wantsYes?: boolean;
   /** This Boopler may not look into the calendar. */
@@ -94,6 +96,7 @@ const start = async (setup: Setup) => {
     toolMs = 50,
     wantsYes,
     where,
+    voice,
   } = setup;
   const startedAt = now();
   const log: string[] = [];
@@ -122,12 +125,14 @@ const start = async (setup: Setup) => {
     close: async () => undefined,
   };
   const said: string[] = [];
+  const sounded: (string | undefined)[] = [];
   const mouth: Mouth = {
     warm: async () => undefined,
-    say: async function* ({ signal, text }) {
+    say: async function* ({ signal, text, voice: its }) {
       await sleep(40);
       if (signal.aborted) return;
       said.push(text);
+      sounded.push(its);
       const tone = toneOf(text);
       for (let at = 0; at < tone.length && !signal.aborted; at += 3_840)
         yield tone.slice(at, at + 3_840);
@@ -229,6 +234,7 @@ const start = async (setup: Setup) => {
     ...(asksEarly === undefined ? {} : { asksEarly }),
     ...(mustForget ? { memory: remembers(mustForget) } : {}),
     ...(where ? { place: where } : {}),
+    ...(voice ? { voice } : {}),
     log: (event) => told(event),
   });
   const connection = engine({
@@ -293,6 +299,7 @@ const start = async (setup: Setup) => {
     prepared,
     ran,
     said,
+    sounded,
     sounds,
     stopped,
     since: () => now() - startedAt,
@@ -765,6 +772,21 @@ const checks: Record<string, () => Promise<string>> = {
       assert.match(besideWish().text, /They are in the kitchen, in German "Küche"\./);
       await talk.close();
       return `asked ${talk.asked.length} times`;
+    },
+  "keeps his voice until the end of a conversation, also if somebody picks another one":
+    async () => {
+      let voice = "vera";
+      const heardIn = async () => {
+        const talk = await start({ answers: [slowly("Es ist an.", 5)], voice: () => voice });
+        voice = "jonas";
+        await talk.say("Mach das Licht an.");
+        await sleep(1_200);
+        await talk.close();
+        return new Set(talk.sounded);
+      };
+      assert.deepEqual(await heardIn(), new Set(["vera"]));
+      assert.deepEqual(await heardIn(), new Set(["jonas"]));
+      return "the next one begins with the new voice";
     },
   "waits for the rest of a sentence, and asks only once with all of it": async () => {
     const talk = await start({ answers: [slowly("Morgen wird es sonnig in Zürich.")] });

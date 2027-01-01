@@ -20,6 +20,10 @@ export const PressIcon = icon(
     <circle cx="12" cy="12" r="3.5" />
   </Fragment>,
 );
+export const PlayIcon = icon(<path d="M8 5.5v13l10.5-6.5z" fill="currentColor" />);
+export const StopIcon = icon(
+  <rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor" />,
+);
 export const MoreIcon = icon(<path d="M7 10l5 5 5-5" />);
 
 /** Battery outline with proportional fill, or a bolt while charging. */

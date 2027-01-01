@@ -35,6 +35,7 @@ import { ourSource, type Source } from "../../shared/updates/source.ts";
 import { startV2Server } from "../../shared/v2-session-server.ts";
 import type { PressOutcome } from "../../shared/v3-session.ts";
 import type { ConversationOwner } from "../../shared/v2-conversations.ts";
+import { encodePcmWav } from "../../shared/wav.ts";
 import { monthOf, officialSummary } from "../../shared/usage.ts";
 import {
   ais,
@@ -51,6 +52,7 @@ import {
   type Refusal,
   type RunsOn,
   type State,
+  type Voices,
 } from "../app/state.ts";
 import { openBooplers } from "./booplers.ts";
 import { ensureCertificate } from "./certificates.ts";
@@ -257,7 +259,8 @@ export async function openProgram(options: ProgramOptions) {
     folder: paths.dir,
     models: openModels(join(paths.dir, "models")),
     language: settings.language,
-    voice: process.env.BOOPLER_VOICE?.trim() || settings.voice(),
+    voiceFile: process.env.BOOPLER_VOICE?.trim() || settings.voiceFile(),
+    voice: (hasOwn) => settings.voice("computer", hasOwn),
     onChange: () => tell("runsOn"),
     onReady: () => void inTurn(hearAnew).catch(onProblem),
     log,
@@ -328,7 +331,13 @@ export async function openProgram(options: ProgramOptions) {
     if (parts && opened) return openTextVoice({ ...shared, ...parts, ...opened, whyNot });
     if (!onlyKnowsText(ai)) await hearing?.rest();
     let key = ai === "openai" ? await keys.read(ai).catch(() => undefined) : undefined;
-    return openVoice({ ...shared, key, practice, speak: hearing?.speak });
+    return openVoice({
+      ...shared,
+      key,
+      practice,
+      speak: hearing?.speak,
+      voice: () => settings.voice("openai"),
+    });
   }
   let voice = await voiceFor(settings.ai());
   // An AI on this computer reads what he can do and what people want from him ahead of time.
@@ -382,6 +391,14 @@ export async function openProgram(options: ProgramOptions) {
       limit: monthLimits.limitUsd,
       isOver: "hold" in monthAllowance(voice.ledger(), { provider: voice.provider, now, timeZone }),
     };
+  }
+
+  /** What somebody can choose from for the AI that he runs on. */
+  function voicesNow(): Voices | undefined {
+    let ai = settings.ai();
+    if (ai === "openai") return { of: "openai", chosen: settings.voice("openai") };
+    if (!onlyKnowsText(ai) || hearing?.state().step !== "ready") return undefined;
+    return { of: "computer", chosen: hearing.voice(), own: hearing.ownVoice() };
   }
 
   // The Booplers.
@@ -767,6 +784,7 @@ export async function openProgram(options: ProgramOptions) {
         local: localAi.state(),
         other: otherAi.state(),
         hearing: hearing?.state(),
+        voices: voicesNow(),
         ...(problem ? { keyProblem: problem } : {}),
         computer,
         cost: costOf(),
@@ -946,6 +964,11 @@ export async function openProgram(options: ProgramOptions) {
       case "remove-hearing":
         await hearing?.remove(hearAnew);
         return done;
+      case "choose-voice": {
+        let hasOwn = hearing?.ownVoice() !== undefined;
+        let isThere = settings.chooseVoice(action.of, String(action.voice), hasOwn);
+        return isThere ? done : refused("failed");
+      }
       case "add":
         adding.start();
         return done;
@@ -1028,6 +1051,13 @@ export async function openProgram(options: ProgramOptions) {
       return refused("unknown-boopler");
     },
     picture: ownPictures.read,
+    async sayAs(name: string, text: string, language: Language) {
+      let samples = await hearing?.sayAs(name, text, language).catch((error: unknown) => {
+        log("no-sample", { problem: problemOf(error) });
+        return undefined;
+      });
+      return samples && encodePcmWav({ sampleRate: 16_000, channels: 1, samples });
+    },
     watch(watcher: (change: Change) => void) {
       watchers.add(watcher);
       look();

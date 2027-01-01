@@ -284,6 +284,27 @@ export const workingAis: ReadonlySet<Ai> = new Set<Ai>([
 /** The voice of these runs somewhere else. For all the others, this computer hears and speaks. */
 export const onlyKnowsText = (ai: Ai) => ai !== "openai" && ai !== "practice";
 
+/**
+ * The voices that he can have, in the order of the page. The first one counts until somebody picks another one. OpenAI makes its own, and has
+ * more: https://developers.openai.com/api/docs/guides/live-conversations#voice-options. This computer's are in
+ * `shared/computer-voice/program/voices`. Every one needs its words in `locales`, and OpenAI's also two sounds in `public/voices`.
+ */
+export const voices = {
+  openai: ["marin", "cedar", "juni", "nuri", "flitz", "gleam", "meridian"],
+  computer: ["jonas", "vera"],
+} as const;
+export type VoicesOf = keyof typeof voices;
+/** Somebody's own file, see `shared/computer-voice/README.md`. It comes first, because they have put it there themselves. */
+export const ownVoice = "own";
+
+/** The voices for the AI that he runs on. */
+export interface Voices {
+  of: VoicesOf;
+  chosen: string;
+  /** What their own one is called. Missing if they have none. */
+  own?: string | undefined;
+}
+
 /** ChatGPT, or OpenRouter for any other AI. */
 export type SignInAi = "chatgpt" | "otherKey";
 
@@ -416,6 +437,8 @@ export interface RunsOn {
   other?: OtherAi | undefined;
   /** Missing if this computer can't hear and speak for him, such as an old Mac. */
   hearing?: ComputerVoice | undefined;
+  /** Missing while there's nothing to choose: for practice, and until this computer can speak. */
+  voices?: Voices | undefined;
   /** Why no key can be saved here, such as a keyring that's closed. */
   keyProblem?: string | undefined;
   /** The name of the computer. */
@@ -534,6 +557,8 @@ export type Action =
   | { do: "stop-getting-hearing" }
   /** Gives the room on the disk back. */
   | { do: "remove-hearing" }
+  /** It counts from the next conversation. */
+  | { do: "choose-voice"; of: VoicesOf; voice: string }
   | { do: "set"; settings: Partial<Settings> };
 
 /** What came of it. The page has the words for each reason. */

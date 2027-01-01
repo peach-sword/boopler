@@ -55,6 +55,8 @@ export interface VoiceOptions {
   defaultLanguage?: () => SpokenLanguage;
   onNotesFiltered?: OfficialConversationOptions["onNotesFiltered"];
   speak?: OfficialConversationOptions["speak"] | undefined;
+  /** What he sounds like. Asked again for every conversation. */
+  voice?: () => string;
   /** What people want from him, in their own words. */
   instructions: () => string;
   /** Where each of them is. */
@@ -155,6 +157,7 @@ export async function openVoice(options: VoiceOptions) {
     ...(options.defaultLanguage ? { defaultLanguage: options.defaultLanguage } : {}),
     ...(options.onNotesFiltered ? { onNotesFiltered: options.onNotesFiltered } : {}),
     ...(options.speak ? { speak: options.speak } : {}),
+    ...(options.voice ? { voice: options.voice } : {}),
     payers,
     memory,
     log,

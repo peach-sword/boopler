@@ -39,6 +39,7 @@ export async function openTextVoice(options: TextVoiceOptions) {
     toolHub,
     instructions,
     place: placeOf,
+    ...(options.voice ? { voice: options.voice } : {}),
     memory,
     log,
     record,

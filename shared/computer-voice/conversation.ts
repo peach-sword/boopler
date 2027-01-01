@@ -53,6 +53,8 @@ export type ComputerVoiceOptions = {
   readonly memory?: ConversationMemory;
   /** What the people at home want from him, in their own words. */
   readonly instructions?: () => string;
+  /** What he sounds like, see `Sentence`. Asked again for every conversation, so he never changes in the middle of one. */
+  readonly voice?: () => string;
   /** Where this Boopler is. Asked again with every question, because they can move him. */
   readonly place?: (boopler: string) => Place | undefined;
   /** Asks in a pause already. An AI that's paid by use costs more that way. */
@@ -201,6 +203,7 @@ const createComputerVoiceConversation = (
 ): VoiceConversation => {
   const { account, ai, ears, memory, mouth, toolHub, asksEarly = true } = options;
   const date = options.date ?? (() => new Date());
+  const voice = options.voice?.();
   const lifetime = new AbortController();
   let isOpen = false;
   let text: TextConversation | undefined;
@@ -253,7 +256,7 @@ const createComputerVoiceConversation = (
   const say = (words: string) => {
     const signal = AbortSignal.any([lifetime.signal, ownWords.signal]);
     const piece = { text: words, language: core.language() };
-    const sound = aheadOfTime(mouth.say({ ...piece, text: toSay(piece), signal }));
+    const sound = aheadOfTime(mouth.say({ ...piece, text: toSay(piece), voice, signal }));
     const exchange = turn?.exchange;
     line = line
       .then(async () => {
@@ -482,7 +485,7 @@ const createComputerVoiceConversation = (
           (async function* () {
             await before;
             signal.throwIfAborted();
-            yield* mouth.say({ text: toSay(piece), language: piece.language, signal });
+            yield* mouth.say({ text: toSay(piece), language: piece.language, voice, signal });
           })(),
         );
         const spoken = line.then(async () => {

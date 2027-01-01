@@ -7,10 +7,13 @@ import {
   howCareful,
   languages,
   limits,
+  ownVoice,
   quieterSteps,
+  voices,
   type Ai,
   type Language,
   type Settings,
+  type VoicesOf,
 } from "../app/state.ts";
 import { createSavedFile } from "./saved-file.ts";
 
@@ -24,6 +27,9 @@ const first: Settings = {
 };
 
 const oneOf = <Value>(all: readonly Value[], value: unknown) => all.find((one) => one === value);
+
+const voicesOf = (of: VoicesOf, hasOwn: boolean): readonly string[] =>
+  hasOwn && of === "computer" ? [ownVoice, ...voices[of]] : voices[of];
 
 /** Only what is a real setting with a value that it can have. */
 export function checkSettings(value: unknown): Partial<Settings> {
@@ -58,18 +64,44 @@ export async function openSettings(
   let untrained = [saved?.untrained ?? []].flat().filter((one) => typeof one === "string");
   /** The language of the page when somebody last opened it. */
   let shownIn: Language = oneOf(languages, saved?.shownIn) ?? "en";
-  /** Optional local voice file (`.safetensors`, relative to `folder` or absolute); never shown on the page. */
+  /** Which voice somebody has picked of each kind. A name that isn't in the list any more doesn't count. */
+  let chosen: Partial<Record<VoicesOf, string>> = {};
+  let given = Object(saved?.voices) as Record<string, unknown>;
+  for (let of of ["openai", "computer"] as const)
+    if (typeof given[of] === "string") chosen[of] = given[of];
+  /** Optional local voice file (`.safetensors`, relative to `folder` or absolute). The page only shows its name. */
   let voice =
     typeof saved?.voice === "string" && saved.voice.trim() ? saved.voice.trim() : undefined;
   let { done, save } = createSavedFile(
     file,
-    () => ({ version: 1, ai, shownIn, untrained, ...(voice ? { voice } : {}), ...settings }),
+    () => ({
+      version: 1,
+      ai,
+      shownIn,
+      untrained,
+      voices: chosen,
+      ...(voice ? { voice } : {}),
+      ...settings,
+    }),
     onProblem,
   );
 
   return {
     all: () => settings,
-    voice: () => voice,
+    voiceFile: () => voice,
+    /** `hasOwn` says whether somebody has a voice file of their own on this computer. Until they pick another one, that's the one. */
+    voice(of: VoicesOf, hasOwn = false) {
+      let all = voicesOf(of, hasOwn);
+      return oneOf(all, chosen[of]) ?? all[0]!;
+    },
+    /** Returns whether there is such a voice. */
+    chooseVoice(of: VoicesOf, name: string, hasOwn = false) {
+      if (!Object.hasOwn(voices, of) || !voicesOf(of, hasOwn).includes(name)) return false;
+      chosen = { ...chosen, [of]: name };
+      save();
+      onChange();
+      return true;
+    },
     isUntrained: (account: string) => untrained.includes(account),
     sayUntrained(account: string) {
       if (!untrained.includes(account)) untrained = [...untrained, account];

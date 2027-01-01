@@ -10,7 +10,6 @@ import type { Mouth } from "./types.ts";
 // starts it again.
 
 export const speechProgramName = "boopler-speech";
-export const defaultVoice = "vera";
 /**
  * On Linux, it brings everything along that it needs. Otherwise it would only start on a system as new as the one that compiled it. Empty on
  * a Mac, where older systems are no problem.
@@ -31,8 +30,8 @@ export type SpeechProgramOptions = {
   readonly folder: string;
   /** The model that hears whether somebody is done. */
   readonly turns: string;
-  /** The voice that says everything: "vera", or the path of another `.safetensors` voice file. */
-  readonly voice?: string;
+  /** What each voice is called, and where it is: one that lies in the program, such as "jonas", or the path of a `.safetensors` file. */
+  readonly voices?: Readonly<Record<string, string>>;
   /** Fewer threads leave more of the computer to somebody else. */
   readonly threads?: number;
   readonly restAfterMs?: number;
@@ -68,7 +67,7 @@ export const createSpeechProgram = ({
   restAfterMs,
   threads,
   turns,
-  voice = defaultVoice,
+  voices = { jonas: "jonas" },
 }: SpeechProgramOptions): { readonly mouth: Mouth; readonly judge: Judge } => {
   const waiting = new Map<number, (told: Told) => void>();
   let last = 0;
@@ -76,12 +75,15 @@ export const createSpeechProgram = ({
   let ready: Promise<void> | undefined;
 
   const start = async () => {
-    const child = Bun.spawn([program, folder, turns, `his=${voice}`], {
-      stdin: "pipe",
-      stdout: "pipe",
-      stderr: "ignore",
-      env: { ...process.env, ...(threads ? { RAYON_NUM_THREADS: String(threads) } : {}) },
-    });
+    const child = Bun.spawn(
+      [program, folder, turns, ...Object.entries(voices).map((one) => one.join("="))],
+      {
+        stdin: "pipe",
+        stdout: "pipe",
+        stderr: "ignore",
+        env: { ...process.env, ...(threads ? { RAYON_NUM_THREADS: String(threads) } : {}) },
+      },
+    );
     const loaded = Promise.withResolvers<void>();
     const mine = {
       send: (line: object) => {
@@ -125,7 +127,7 @@ export const createSpeechProgram = ({
 
   const mouth: Mouth = {
     warm,
-    say: async function* ({ language, signal, text }) {
+    say: async function* ({ language, signal, text, voice = Object.keys(voices)[0] }) {
       await warm();
       if (signal.aborted) return;
       const id = (last += 1);
@@ -141,7 +143,7 @@ export const createSpeechProgram = ({
       });
       signal.addEventListener("abort", tell, { once: true });
       let isOver = false;
-      running?.send({ id, language, text, voice: "his" });
+      running?.send({ id, language, text, voice });
       try {
         while (!signal.aborted) {
           const told = all.shift();

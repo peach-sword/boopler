@@ -8,6 +8,8 @@ export const routes = route({
   picture: get("/pictures/:name"),
   /** A new one for this Boopler. The body is the file itself. */
   takePicture: post("/pictures/:id"),
+  /** How one of his voices sounds, see `voices` in `state.ts`. */
+  voice: get("/voices/:of/:name/:language"),
   /** Where the browser comes back to after the sign-in at a service, such as Home Assistant. */
   connected: get("/connected"),
   /** The window with one of its views open, such as `/said`. */

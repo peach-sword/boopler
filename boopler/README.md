@@ -64,6 +64,7 @@ tools for some of them. All of it is made up.
 | `window/`                  | The window (Electron) and the icon                                                   |
 | `scripts/package.ts`       | The program and the window as people get them                                        |
 | `scripts/pretend.ts`       | Stands in for a few Booplers                                                         |
+| `scripts/voices.ts`        | Makes the short sounds of OpenAI's voices, which costs about a cent for each         |
 
 ## How the page is built
 
@@ -308,6 +309,11 @@ For that, a computer needs about 500 MB once. The page offers it below the AI, w
 hears, and finds out how fast this computer is. If it's strong enough, a second row offers better ears, another 1.2 GB. He understands more with
 them, from across the room and while others talk. Everything lies in `models/` in the profile folder, and the page can delete it again. Until
 it's there, he has the practice voice, and the page says why.
+
+**His voice** is the last row below the AI (`voices.tsx`), because every kind of AI has other ones: OpenAI makes its own, and this computer has some
+for all the others. The lists are `voices` in `app/state.ts`, and the first one of each counts until somebody picks another. One choice is kept
+for each kind, for all Booplers together, and it counts from the next conversation. People can listen to each one before. This computer says the
+sentence itself, and OpenAI's are files that `scripts/voices.ts` has made once, so that nobody pays for a click.
 
 - **In a checkout,** compile his voice once with `mise exec -- bun ../shared/computer-voice/program/build.ts`. Without it, nobody can pick these AIs.
 - **To click through it without any account,** start the program with `--made-up-ais`. It prints the key that they take. `--made-up-computer` says what local AI there

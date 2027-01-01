@@ -20,7 +20,7 @@ export const assets = createAssetServer({
     "../shared/rooms/pictures/*",
   ],
   allowPackages: ["remix"],
-  files: { extensions: [".avif", ".woff2", ".svg"] },
+  files: { extensions: [".avif", ".woff2", ".svg", ".mp3"] },
   minify: !isDevelopment,
   fingerprint: !isDevelopment,
   watch: isDevelopment,

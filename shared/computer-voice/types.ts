@@ -46,6 +46,8 @@ export type Ears = {
 export type Sentence = {
   readonly text: string;
   readonly language: SpokenLanguage;
+  /** One of the voices that the mouth has. Without it, it's the first one. */
+  readonly voice?: string | undefined;
   readonly signal: AbortSignal;
 };
 

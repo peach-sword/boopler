@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { cpus } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, extname, join, resolve } from "node:path";
 
 import { createEars } from "../../shared/computer-voice/ears.ts";
 import {
@@ -23,7 +23,6 @@ import { createServerRecognizer } from "../../shared/computer-voice/server-recog
 import { readWeights } from "../../shared/computer-voice/speech-detector.ts";
 import {
   createSpeechProgram,
-  defaultVoice,
   findSpeechProgram,
 } from "../../shared/computer-voice/speech-program.ts";
 import type { Ears, Mouth } from "../../shared/computer-voice/types.ts";
@@ -31,15 +30,24 @@ import type { SpokenLanguage } from "../../shared/v3-words.ts";
 import { llamaServerFor, startLlamaServer } from "../../shared/models/llama-server.ts";
 import { DownloadError, type DownloadProblem, type Models } from "../../shared/models/models.ts";
 import { readPrivateJson, writePrivateJson } from "../../shared/private-file.ts";
-import type { ComputerVoice, HearingProblem, Language, BetterEars } from "../app/state.ts";
+import {
+  ownVoice,
+  voices,
+  type BetterEars,
+  type ComputerVoice,
+  type HearingProblem,
+  type Language,
+} from "../app/state.ts";
 import type { Log } from "./voice.ts";
 
 export interface HearingOptions {
   folder: string;
   models: Models;
   language: () => Language;
-  /** Optional local voice file (`.safetensors`, relative to `folder` or absolute). Defaults to `defaultVoice`. */
-  voice?: string | undefined;
+  /** Somebody's own voice file (`.safetensors`, relative to `folder` or absolute). */
+  voiceFile?: string | undefined;
+  /** The voice that somebody has picked. It can be their own one, if they have one. */
+  voice: (hasOwn: boolean) => string;
   onChange: () => void;
   /** Everything has arrived and works, so he can begin to talk. */
   onReady: () => void;
@@ -98,19 +106,21 @@ export async function openHearing(options: HearingOptions) {
   let work: Promise<void> | undefined;
   let done: number | undefined;
 
-  let chosenVoice = defaultVoice;
-  let customVoice = options.voice?.trim();
-  if (customVoice && customVoice !== defaultVoice) {
-    let candidate = resolve(folder, customVoice);
-    if (existsSync(candidate)) chosenVoice = candidate;
-    else log("voice-file-missing", {});
+  let own = options.voiceFile && resolve(folder, options.voiceFile);
+  if (own && !existsSync(own)) {
+    own = undefined;
+    log("voice-file-missing", {});
   }
+  const voice = () => options.voice(own !== undefined);
 
   let { judge, mouth } = createSpeechProgram({
     program,
     folder: at.voice,
     turns: at.turns,
-    voice: chosenVoice,
+    voices: {
+      ...Object.fromEntries(voices.computer.map((name) => [name, name])),
+      ...(own ? { [ownVoice]: own } : {}),
+    },
     threads,
   });
   const recognizerIn = (now: () => { place: Place; size: EarSize }) =>
@@ -311,14 +321,28 @@ export async function openHearing(options: HearingOptions) {
       if (tried?.size !== "large") await models.remove(betterEarFiles);
     },
     /** Undefined until he can hear and speak here. */
-    parts(): { ears: Ears; mouth: Mouth } | undefined {
+    parts(): { ears: Ears; mouth: Mouth; voice: () => string } | undefined {
       if (ears && staysLoaded) void startAhead();
-      return ears && { ears, mouth };
+      return ears && { ears, mouth, voice };
+    },
+    /** What their own voice is called: like its file. Undefined if they have none. */
+    ownVoice: () => own && basename(own, extname(own)),
+    voice,
+    /** For the page, so people hear a voice before they pick it. Undefined until he can speak here. */
+    async sayAs(name: string, text: string, lang: Language) {
+      let isThere =
+        voices.computer.some((one) => one === name) || (name === ownVoice && own !== undefined);
+      if (!ears || !isThere) return undefined;
+      let signal = AbortSignal.timeout(20_000);
+      let samples: number[] = [];
+      for await (let part of mouth.say({ text, language: lang, voice: name, signal }))
+        samples.push(...part);
+      return signal.aborted ? undefined : Int16Array.from(samples);
     },
     async *speak(text: string, lang: SpokenLanguage, signal: AbortSignal) {
       if (!isHere) return;
       try {
-        yield* mouth.say({ text, language: lang, signal });
+        yield* mouth.say({ text, language: lang, voice: voice(), signal });
       } finally {
         void mouth.close();
       }

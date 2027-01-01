@@ -20,6 +20,7 @@ import { columns, heading, narrow, rows, rowStyles, sheet, view, warning } from 
 import { AbovePlate, belowPlate, Plate, plate, plateTray, TrayOpener, TrayRow } from "./plate.tsx";
 import { troubleText } from "./room.tsx";
 import { doesntTrain, isGoogle, pageOf, trainingPages } from "./shared.tsx";
+import { Voices } from "./voices.tsx";
 
 /** Where people get a key, and where they switch on the credit that pays for it. */
 const keyPages: Partial<Record<Ai, { credit?: string; key: string }>> = {
@@ -472,9 +473,12 @@ export function RunsOn(handle: Handle<{ isOpen: boolean }>) {
               )}
             </AbovePlate>
             {usedPlate(ai, says.filter(Boolean).join(" "))}
-            {onlyKnowsText(ai) && (
+            {(onlyKnowsText(ai) || runsOn.voices) && (
               <ul mix={belowPlate}>
-                <Hearing isBusy={isBusy} run={(action) => void run(action)} />
+                {onlyKnowsText(ai) && (
+                  <Hearing isBusy={isBusy} run={(action) => void run(action)} />
+                )}
+                {runsOn.voices && <Voices key={runsOn.voices.of} {...runsOn.voices} />}
               </ul>
             )}
           </div>

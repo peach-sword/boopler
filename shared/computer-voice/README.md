@@ -55,11 +55,16 @@ Two people whom we don't know have packed the ears smaller. So we've compared ev
 exactly theirs, only rounded to 4 bits. With 8 bits, both hear just as well, but the small ones need half as much room again, and the better ones
 nearly twice as much. On a PC, 4 bits are 20 to 30 % faster. On a Mac's processor they're 40 % slower, but nobody notices these 0.05 seconds.
 
-**His voice is called "Vera"** and lies in the Rust program. It's synthetic speech designed from a text description with
+**He has two voices: "Jonas" and "Vera".** They lie in the Rust program, in `program/voices`, and people pick one on the page. Until
+then, he has the first one. They're synthetic speech designed from a text description with
 [Qwen3-TTS-12Hz-1.7B-VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) (Apache-2.0) and encoded for Pokka with
-`encode_voice`, so he sounds the same on every computer and in both languages. No recording of a real person was used. To try another
-local `.safetensors` voice prompt without rebuilding, set `"voice"` in `settings.json` (relative to the profile folder or absolute) or
-`BOOPLER_VOICE` in the environment.
+`encode_voice`, so he sounds the same on every computer and in both languages. No recording was used to design these voices.
+
+- **A voice of your own,** without rebuilding: set `"voice"` in `settings.json` to a `.safetensors` file (relative to the profile folder or
+  absolute), or `BOOPLER_VOICE` in the environment. It's on the page under the name of its file, and he has it until somebody picks another one.
+- **To repair one,** replace its file and build the program again. **To add one or take one away,** or to put another one first, change `voices` in
+  `boopler/app/state.ts`, its words in `boopler/app/locales/`, `VOICES` in `program/src/main.rs`, and the lists in `THIRD_PARTY_NOTICES.md` and
+  `scripts/check-leaks.ts`. `bun run voices-check` finds what's missing. Whoever had one that's gone gets the first one.
 
 ## How fast it is
 

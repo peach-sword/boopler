@@ -35,6 +35,7 @@ import {
   answerPrompt,
   appBackend,
   connectionFor,
+  firstVoice,
   historyFits,
   liveInstructions,
   liveModel,
@@ -61,6 +62,8 @@ export type OfficialConversationOptions = {
   readonly memory?: ConversationMemory;
   // What the people at home want from him, in their own words. Asked again for every conversation.
   readonly instructions?: () => string;
+  // One of OpenAI's voices. Asked again for every conversation, because none of them can change in the middle.
+  readonly voice?: () => string;
   // Where this Boopler is. Asked again for everything that somebody wants, because they can move him.
   readonly place?: (boopler: string) => Place | undefined;
   readonly defaultLanguage?: () => SpokenLanguage;
@@ -136,12 +139,16 @@ const createOfficialConversation = (
     readonly log: NonNullable<OfficialConversationOptions["log"]>;
     // Keeps the companion's cleanup waiting for the final usage after the gateway went on.
     readonly track: (work: Promise<unknown>) => void;
+    // Voices that OpenAI doesn't have any more.
+    readonly goneVoices: Set<string>;
   },
   { asks, conversationId, generation, sure }: Parameters<VoiceConnection["open"]>[0],
   events: ConversationEvents,
 ): VoiceConversation => {
   const { endpoint, store, account, toolHub, memory, payers, track } = options;
   const own = options.instructions?.() ?? "";
+  let voice = options.voice?.() ?? firstVoice;
+  if (options.goneVoices.has(voice)) voice = firstVoice;
   const place = () => options.place?.(options.deviceId);
   const { provider } = connectionFor(endpoint, fixtureKey);
   const lifetime = new AbortController();
@@ -307,6 +314,7 @@ const createOfficialConversation = (
       instructions: liveInstructions(appBackend(tools()), own, place()),
       history,
       sure,
+      voice,
       ...(options.limits === undefined ? {} : { limits: options.limits }),
       log: (event, fields) => options.log(event, { conversationId, generation, ...fields }),
       events: {
@@ -419,8 +427,25 @@ const createOfficialConversation = (
       let session = startSession(conversationId, withAsked(saved.items));
       openingSession = session;
       let reported;
+      // OpenAI only says "forbidden" when a voice is gone, and that can also mean something else. If its first voice works, it was the voice.
+      const ready = async () => {
+        try {
+          return await session.ready;
+        } catch (error) {
+          const isRefused = error instanceof LiveError && error.fault.detail === "forbidden";
+          if (signal.aborted || !isRefused || voice === firstVoice) throw error;
+          const gone = voice;
+          voice = firstVoice;
+          session = startSession(`${conversationId}:voice`, withAsked(saved.items));
+          openingSession = session;
+          const begun = await session.ready;
+          options.goneVoices.add(gone);
+          core.log("voice-gone", { voice: gone });
+          return begun;
+        }
+      };
       try {
-        ({ reported } = await session.ready);
+        ({ reported } = await ready());
       } catch (error) {
         if (
           !signal.aborted &&
@@ -539,6 +564,8 @@ export const createOfficialConversationEngine = (
   const { finalizeMs } = options.limits ?? liveLimits;
   const open = new Set<VoiceConversation>();
   const finishing = new Set<Promise<unknown>>();
+  // Each refused start counts as a dollar of this month, because OpenAI doesn't say what it cost. So nobody asks for these twice.
+  const goneVoices = new Set<string>();
   const track = (work: Promise<unknown>) => {
     const done = work.catch(() => undefined);
     finishing.add(done);
@@ -560,6 +587,7 @@ export const createOfficialConversationEngine = (
               record: (event, fields) => record(event, { connection, ...fields }),
             }),
             track,
+            goneVoices,
           },
           identity,
           events,
