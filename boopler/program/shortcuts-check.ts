@@ -47,12 +47,21 @@ home.scripts.push(
 );
 
 const logs: { event: string; fields: Record<string, unknown> }[] = [];
+/** Not every computer has a keyring, and nobody wants made-up keys in theirs. */
+let keys: string | undefined;
+const keyring = {
+  read: async () => keys,
+  async write(all: string | undefined) {
+    keys = all;
+  },
+};
 const open = (port = 0) =>
   openProgram({
     profileDir: folder,
     port,
     isLocal: true,
     backTo: "http://127.0.0.1:9000/connected",
+    keyring,
     shellys: { madeUp: shellys, searchAgainMs: 0, searchMs: 150 },
     log: (event, fields) => logs.push({ event, fields }),
   });

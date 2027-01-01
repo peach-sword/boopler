@@ -95,6 +95,8 @@ export interface ProgramOptions {
   /** Made-up TVs and Shellys instead of the real ones, for trying things out. */
   tvs?: TvsOptions;
   shellys?: ShellysOptions;
+  /** Where the sign-ins of the connections are, only for the check. Otherwise, it's the keyring of this computer. */
+  keyring?: Parameters<typeof openConnections>[0]["keyring"];
   /** Where his new programs come from. Nowhere yet, so this is only for trying things out. */
   updatesFrom?: Source;
   log: Log;
@@ -191,6 +193,7 @@ export async function openProgram(options: ProgramOptions) {
     folder: paths.dir,
     backTo,
     howCareful: () => settings.all().howCareful,
+    ...(options.keyring ? { keyring: options.keyring } : {}),
     ...(calendar ? { calendar } : {}),
     ...(reminders ? { reminders } : {}),
     ...(messages ? { messages } : {}),
