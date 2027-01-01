@@ -31,7 +31,9 @@ reviewed change to this file. Everything else is a rule.
    everybody. The microphone never captures without a light. Off means that capture has stopped.
    Section 4 has every light.
 2. **A tap toggles.** One tap opens, the next one closes at once, also in the middle of speech or
-   work. Holding does nothing extra. Nobody taps to end a question, interrupt or answer Boopler.
+   work. Nobody taps to end a question, interrupt or answer Boopler. Two presses, three and a long one
+   are something else only while it's off, and only if somebody has put something on them
+   ([section 17](#17-two-presses-three-and-a-long-one)).
 3. **There are no turns.** The client never says that a question is over. No silence rule, loudness
    rule or length limit on the client or the gateway ends one.
 4. **Sound flows both ways at once** for the whole open time.
@@ -132,12 +134,13 @@ before it uses a frame.
 
 ### From the client
 
-| Type                 | Fields                                            | Meaning                                                                                                                                             |
-| -------------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `conversation.start` | `generation`, optional `inactivitySeconds`        | Somebody tapped. The microphone may already capture, but no frame goes out before `conversation.open`                                               |
-| `conversation.close` | `generation`, `reason`                            | The client has already stopped the microphone and the speaker. Reasons: `tap`, `background`, `locked`, `microphone-lost`, `audio-fault`, `settings` |
-| `output.ack`         | `generation`, `sequence`                          | This frame has been played. One per frame, in order                                                                                                 |
-| `output.cleared`     | `generation`, `throughSequence`, `playedSequence` | Answer to `output.clear`. `playedSequence` is the last frame that was really heard, 0 if none                                                       |
+| Type                 | Fields                                                          | Meaning                                                                                                                                             |
+| -------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `conversation.start` | `generation`, optional `inactivitySeconds`, `press` and `waits` | Somebody tapped. The microphone may already capture, but no frame goes out before `conversation.open` `press` and `waits` are in section 17         |
+| `conversation.sure`  | `generation`                                                    | No other press follows. Only after a start with `waits`, see section 17                                                                             |
+| `conversation.close` | `generation`, `reason`                                          | The client has already stopped the microphone and the speaker. Reasons: `tap`, `background`, `locked`, `microphone-lost`, `audio-fault`, `settings` |
+| `output.ack`         | `generation`, `sequence`                                        | This frame has been played. One per frame, in order                                                                                                 |
+| `output.cleared`     | `generation`, `throughSequence`, `playedSequence`               | Answer to `output.clear`. `playedSequence` is the last frame that was really heard, 0 if none                                                       |
 
 The companion refuses any other type, a missing or extra field and a wrong value with `bad-message`.
 
@@ -155,6 +158,7 @@ The companion refuses any other type, a missing or extra field and a wrong value
 | `conversation.ended`    | `generation`, `reason`, optional `error`, optional `lowBattery` | **Close the microphone now.** Exactly one per started generation, unless the socket closes first: then everything ends. `lowBattery: true` when the latest `device.status` had battery ≤ 5 % and not charging |
 | `conversation.retired`  | `generation`, `unresolvedWork`, `metrics`                       | The desktop has finished cleaning up. A new start is allowed from here. Exactly one, after `conversation.ended`                                                                                               |
 | `caption`               | `generation`, `role`, `text`                                    | Display text as it arrives, only if the hello asked for it. A fragment, never proof of a finished sentence or answer                                                                                          |
+| `button.answered`       | `number`, `result`                                              | What came of `button.pressed`, see section 17                                                                                                                                                                 |
 | `error`                 | `code`, optional `supportedVersions`                            | The socket is about to close                                                                                                                                                                                  |
 
 A client ignores companion fields and types it doesn't know. Reasons for `conversation.ended`:
@@ -290,7 +294,8 @@ up, as on the landing page. Only the companion knows when that is, so it decides
 | Phone                   | The finger lifts within 10 points of where it landed, however long it was down. A scroll isn't a tap                                                                  |
 | Screen reader, keyboard | One activation, at least 150 ms after the last                                                                                                                        |
 
-A long press is one tap. It never closes on release what it opened.
+A long press is one tap, unless somebody has put something on it ([section 17](#17-two-presses-three-and-a-long-one)). It
+never closes on release what it opened.
 
 ## 5. Sound in both directions
 
@@ -1116,20 +1121,22 @@ The Boopler has no screen, so its person decides everything about it in the soft
     "color": "#129c6e",
     "thinkingColor": "#8a63f2",
     "offAfterSeconds": 30,
-    "quieterDb": 12
+    "quieterDb": 12,
+    "shortcuts": ["twice", "held"]
   },
   "show": true
 }
 ```
 
-| Field             | Meaning                                                                                                             |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `name`            | What people call it. Can be empty                                                                                   |
-| `color`           | What its ring shows while it listens and answers. Green `#129c6e` is the usual one                                  |
-| `thinkingColor`   | What it shows while it connects or thinks. Peach `#ff7d52` is the usual one                                         |
-| `offAfterSeconds` | The inactivity time of section 6 for this Boopler, 10 to 120. It applies when `conversation.start` doesn't name one |
-| `quieterDb`       | How much quieter it gets as soon as somebody talks over it. 0 means not at all                                      |
-| `show`            | Optional. What it shows for a moment, because somebody is looking at it right now. See below                        |
+| Field             | Meaning                                                                                                                              |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`            | What people call it. Can be empty                                                                                                    |
+| `color`           | What its ring shows while it listens and answers. Green `#129c6e` is the usual one                                                   |
+| `thinkingColor`   | What it shows while it connects or thinks. Peach `#ff7d52` is the usual one                                                          |
+| `offAfterSeconds` | The inactivity time of section 6 for this Boopler, 10 to 120. It applies when `conversation.start` doesn't name one                  |
+| `quieterDb`       | How much quieter it gets as soon as somebody talks over it. 0 means not at all                                                       |
+| `shortcuts`       | Which of `twice`, `three-times` and `held` somebody has put something on. It never says what. Empty or missing: none, see section 17 |
+| `show`            | Optional. What it shows for a moment, because somebody is looking at it right now. See below                                         |
 
 - It keeps the last ones and uses them until it hears something else. What's missing or wrong stays as it was. The same
   ones may come again and again, so it only writes down what's new.
@@ -1165,3 +1172,112 @@ count any more:
 The first one of a connection comes before `conversation.start`. So the AI knows it from the start of each conversation, and says it when
 somebody asks. When a Boopler reports a measured battery of 5 % or below with `isCharging: false`, the end of an open conversation
 also triggers the 3× red blink of [section 4](#led-and-sound-on-phone-and-puck) before the ring goes completely off.
+
+## 17. Two presses, three, and a long one
+
+One press always talks to the AI. On two presses, three, or a long one, people can put something of their own, such as all
+lamps off. They choose it in the software, for each Boopler by itself. **The Boopler only says what was pressed, and hears what
+came of it.** It never knows what it's for.
+
+### What a press is
+
+This only counts while it's off and at rest. Without any entry in `shortcuts`, every press is the same as in section 4.
+
+| Press        | What it is                                                                         | Value         |
+| ------------ | ---------------------------------------------------------------------------------- | ------------- |
+| Once         | Opens a conversation, always. It starts at once                                    | none          |
+| Twice        | The second press begins within 400 ms (**start**) after the first one was let go   | `twice`       |
+| Three times  | The same once more                                                                 | `three-times` |
+| A long press | Held for 1 to 3 seconds (**start**), and then let go                               | `held`        |
+| Longer       | Belongs to the firmware: off, and starting again. The software hears nothing of it | none          |
+
+- **The first press never waits.** The light is peach at once, and the microphone, the connection and `conversation.start` begin
+  as always. Only if `twice` or `three-times` is in use, the start has `"waits": true`, and two things stay back until it's clear
+  that no other press follows: no microphone frame goes out, and the companion begins nothing that costs money. That's 400 ms
+  after the press was let go. Then the client sends `conversation.sure` and everything in its ring. A press that's still down when
+  the 400 ms are over counts as the next one, so the client waits until it's let go.
+- **If another press follows,** the client sends `conversation.close` with `tap`, as always. Nobody has heard anything, and nothing
+  was paid for.
+- **It only waits for a third press if `three-times` is in use.** If it is and `twice` isn't, two presses do nothing.
+- **A long press opens nothing.** On a real one, the conversation begins when the button goes down, with `"waits": true` as well if `held`
+  is in use. At 1 second, the client ends it, and sends `button.pressed` once the button is let go before 3 seconds.
+- **In a conversation, and while one begins for a single press, a press or a hold only ends it.** No action starts. Presses that follow within 400 ms
+  belong to it and do nothing, if `twice` or `three-times` is in use.
+- **It's silent.** Somebody may press twice because a baby sleeps. So there's no sound before it's clear that it's only one press,
+  not even the one for a failure, and never one for a press with an action. Everything is on the ring.
+
+[`press.ts`](../shared/press.ts) has these rules as code, with the times in `pressTimes`. The test app runs on it. It acts when the finger
+lifts, not when it lands.
+
+**Why the companion waits with the paid part:** a session with OpenAI's voice costs at least 15 seconds as soon as it's started, about
+1.25 cents. The connection to it can be made before that and is free. It took 0.62 to 1.16 s in four tries on 1 January 2027, so the 400 ms are over
+before it's there. From the press to green, it took 0.93 to 1.62 s without shortcuts and 1.01 to 1.16 s with them (four tries each).
+
+### The messages
+
+Only if `session.ready` has `takesPresses: true`. An older companion would refuse all of this. The same goes for `waits` and
+`conversation.sure`.
+
+```json
+{ "type": "button.pressed", "number": 1, "press": "twice" }
+```
+
+```json
+{ "type": "button.answered", "number": 1, "result": "done" }
+```
+
+| `result` | What happened                                                                    | What the ring shows                                                          |
+| -------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `done`   | All of it worked                                                                 | The whole ring once in its color for listening, 0.9 s (**start**), then dark |
+| `failed` | Not all of it worked, or nothing is on this press                                | Two blinks in its color for thinking, 0.84 s (**start**), then dark          |
+| `talk`   | It's something to ask the AI. The client starts a conversation for it, see below | Goes on with peach, then green                                               |
+
+- **`number`** is 1 for the first press on a socket, then one more each time. Each number runs once. If the same one comes again on this
+  socket, it gets the same answer, and nothing happens twice.
+- **Until the answer comes,** the ring turns in peach, as while it connects. The companion answers within 16 s, and after
+  20 s (**start**) without an answer, the client shows `failed`.
+- **Nothing is ever sent again on another socket, and nothing happens later.** If there's no connection, the client makes one for
+  the press. If that takes more than 10 s, or it breaks, it shows `failed`. After a broken connection, it may still have happened.
+- `failed` also comes for a press that arrives in the middle of an open conversation. A client doesn't send one then. While an old conversation is still
+  retiring, a press is fine.
+- A result that the client doesn't know counts as `failed`.
+- Somebody who presses once while it waits for an answer wants to talk. The press still runs, and nobody shows its result.
+
+**`talk`.** Only a press opens the microphone, and this was one. So the client does it itself, like after a tap, with the number of the
+press. The companion then puts in what the person has written for it, such as "What's on my calendar today?", as if somebody had just said it.
+He answers aloud, hears what people say to it, and goes off as always.
+
+```json
+{ "type": "conversation.start", "generation": 2, "press": 1 }
+```
+
+It counts once, only for the newest `talk`, and only on the same socket. Otherwise it's `conversation-order`. The start comes after `conversation.retired` of the
+conversation that the first press began, like any other.
+
+```text
+press                                  peach
+→ conversation.start g1, waits
+press again after 200 ms
+→ conversation.close g1, tap           nobody has heard anything
+→ button.pressed 1, twice              still peach
+← conversation.ended g1, tap
+← conversation.retired g1
+← button.answered 1, done              once in its color, then dark
+```
+
+### What can be on a press
+
+**A cushion can press, too, and nobody has said a word.** So the companion treats everything on a press like an order by voice without anybody's words
+and without a yes:
+
+- It can switch lamps, plugs, fans and TVs, move blinds, start a scene or a script, put something on a list, or ask the AI something.
+- Doors, garages, gates, locks, heating, ovens and other machines can't be on a press, and neither can what has to run all the time, such as a freezer.
+- The same counts for what the AI does for such a sentence, until somebody says something themselves: no door moves, and it asks before
+  everything that it asks for at "Careful".
+
+### Old and new
+
+| Boopler | Companion | What happens                                                                                                                    |
+| ------- | --------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| old     | new       | It ignores `takesPresses` and `shortcuts`. Every press is a tap. The software's page can't tell                                 |
+| new     | old       | No `takesPresses`: it empties its `shortcuts` and sends nothing of this. If somebody has pressed twice before it knew, `failed` |

@@ -43,6 +43,7 @@ tools for some of them. All of it is made up.
 | `program/watched.ts`      | A thin layer around the voice that tells what every ring shows                       |
 | `program/from-google.ts`  | What came from Google, who has used it, and when it has to go                        |
 | `program/own-pictures.ts` | People's own pictures of the places where their Booplers are                         |
+| `program/shortcuts.ts`    | What people have put on two presses, three, and a long one                           |
 | `program/said.ts`         | What people asked and what he did, only on this computer                             |
 | `program/voice.ts`        | Opens the voice with its tools, its memory and the record of what it costs           |
 | `program/keys.ts`         | The keys of people's AIs, in the keychain or the keyring                             |
@@ -125,6 +126,22 @@ mise exec -- bun run package-for-linux   # out/linux/ with a .deb for Ubuntu and
 - **Memory:** about 330 MB for the window while it's open and nothing after that, and 65 to 75 MB for the program. Once
   somebody has added a device with a code, a second process comes with it, with about 225 MB.
 - The icon comes from `window/icon.svg`. After a change, run `bun scripts/icons.ts`.
+
+## Shortcuts
+
+One press always talks to his AI. On two presses, three, and a long one, people can put something of their own, under "Shortcuts" beside his name. He
+only says what was pressed, and hears whether it worked ([section 17 of the protocol](../protocol/puck-protocol-v3.md#17-two-presses-three-and-a-long-one)).
+
+- **What's possible comes fresh from the connections** ([`on-press.ts`](../shared/connections/on-press.ts)), each time that somebody opens the page or
+  presses him. It's saved with its name and its room in `booplers.json`, and goes when he's removed. After a new name in Home Assistant, people pick it once more.
+- **It goes the same way as an order by voice,** only without anybody's words and without a yes. So whatever needs one of them doesn't happen. Doors, locks,
+  heating and machines aren't in the list at any level of "How careful should he be?". Blinds follow that level.
+- **Scenes and scripts** are the same as by voice. At "Careful", he looks into them each time, and doesn't start one with a door in it, or one
+  that he can't look into. People hear that as soon as they pick it. From "Relaxed" on, he starts all of them, and the page says what's in it.
+- **"On or off" counts for everything on that press together.** If one of the lamps is on, all of them go off. Blinds count by themselves.
+- **"Ask your AI"** opens a conversation that begins with the sentence. Nobody can try that on the page, because only a press opens his microphone.
+
+`program/shortcuts-check.ts` tries all of it with two Booplers and a made-up home.
 
 ## New programs for the Booplers
 

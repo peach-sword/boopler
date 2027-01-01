@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { startShellys } from "../../shared/connections/devices/shelly/stand-in.ts";
 import { startStandIn } from "../../shared/connections/stand-in.ts";
 import { hostClock } from "../../shared/clock.ts";
 import { addDevice, changeDevices, checkProfileDir, newCredential } from "../../shared/pairing.ts";
@@ -17,6 +18,7 @@ import { openProgram, type Program } from "./program.ts";
  */
 const folder = await mkdtemp(join(process.env.TMPDIR ?? tmpdir(), "boopler-shortcuts-check-"));
 const home = startStandIn("home");
+const shellys = await startShellys();
 home.things.push(
   { names: "Blind, Rollladen", area: "Living room", domain: "cover", kind: "blind", state: "open" },
   { names: "Garage", domain: "cover", kind: "garage", state: "closed" },
@@ -49,6 +51,7 @@ const open = (port = 0) =>
     port,
     isLocal: true,
     backTo: "http://127.0.0.1:9000/connected",
+    shellys: { madeUp: shellys, searchAgainMs: 0, searchMs: 150 },
     log: (event, fields) => logs.push({ event, fields }),
   });
 const paths = await checkProfileDir(folder);
@@ -332,6 +335,55 @@ const checks: Readonly<Record<string, () => Promise<void>>> = {
     assert.deepEqual(home.seen.orders, []);
     one.client.dispose();
   },
+  "Shellys go onto a press as well, and what he may not switch by voice doesn't": async () => {
+    await program.do({ do: "connect", service: "shelly" });
+    let all: Choice[] = [];
+    for (let tries = 0; tries < 60 && all.length === 0; tries += 1) {
+      await Bun.sleep(50);
+      let answer = await program.do({ do: "find-choices", id: kitchen });
+      all = (answer.ok && answer.choices?.filter(({ id }) => id.startsWith("device|"))) || [];
+    }
+    const names = async () => {
+      let answer = await program.do({ do: "find-choices", id: kitchen });
+      assert.ok(answer.ok);
+      all = answer.choices!.filter(({ id }) => id.startsWith("device|"));
+      return all.map(({ name }) => name);
+    };
+    let lamps = ["Kitchen ceiling", "Office lamp", "Reading lamp", "TV strip"];
+    assert.deepEqual(await names(), lamps);
+    // From "relaxed" on, he may move the blinds and use the plugs by voice, so they can be on a press. The aquarium and the garage never are.
+    let its = program.state().connections.find((one) => one.service === "shelly")!;
+    for (let { id: item, name } of its.items!)
+      if (name === "Aquarium" || name === "Garage")
+        await program.do({ do: "change-item", id: its.id, item, isUsed: true });
+    await program.do({ do: "set", settings: { howCareful: "relaxed" } });
+    let more = await names();
+    for (let name of [...lamps, "Bedroom blinds", "Printer"]) assert.ok(more.includes(name), name);
+    for (let name of ["Aquarium", "Garage", "Shelly 9718"]) assert.ok(!more.includes(name), name);
+
+    const isOn = (name: string) =>
+      program
+        .state()
+        .connections.find((one) => one.service === "shelly")!
+        .items!.find((one) => one.name === name)!.isOn === true;
+    let things = ["Office lamp", "Reading lamp", "Bedroom blinds"].map((name): PressThing => ({
+      ...all.find((one) => one.name === name)!,
+      to: name === "Bedroom blinds" ? "off" : "over",
+    }));
+    await put(kitchen, "held", { do: "home", things });
+    let isAnyOn = isOn("Office lamp") || isOn("Reading lamp");
+    for (let count = 0; count < 2; count += 1) {
+      assert.deepEqual(await program.do({ do: "try-shortcut", id: kitchen, press: "held" }), {
+        ok: true,
+      });
+      isAnyOn = !isAnyOn;
+      await program.do({ do: "look-at-items", id: its.id });
+      await Bun.sleep(300);
+      assert.deepEqual([isOn("Office lamp"), isOn("Reading lamp")], [isAnyOn, isAnyOn]);
+    }
+    await program.do({ do: "set", settings: { howCareful: "careful" } });
+    await put(kitchen, "held", null);
+  },
   "a strange file or a strange page can't put anything else on a press": async () => {
     for (let strange of [
       { do: "ask", says: "  " },
@@ -363,6 +415,7 @@ for (let [name, run] of Object.entries(checks)) {
 }
 await program.close();
 await home.stop();
+shellys.stop();
 await rm(folder, { recursive: true, force: true });
 console.log(failed ? `${failed} failed` : "All shortcut checks passed");
 process.exit(failed ? 1 : 0);
