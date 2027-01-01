@@ -13,6 +13,13 @@ export const PencilIcon = icon(
 export const PictureIcon = icon(
   <path d="M5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-13A1.5 1.5 0 0 1 5.5 4zM4 16l4.5-4.5 4 4M11.5 14.5l3-3L20 17M9 8.5h.01" />,
 );
+/** His button from the front, pressed. */
+export const PressIcon = icon(
+  <Fragment>
+    <circle cx="12" cy="12" r="8.5" />
+    <circle cx="12" cy="12" r="3.5" />
+  </Fragment>,
+);
 export const MoreIcon = icon(<path d="M7 10l5 5 5-5" />);
 
 /** Battery outline with proportional fill, or a bolt while charging. */

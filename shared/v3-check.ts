@@ -669,6 +669,22 @@ const beginKnowing = async () => {
   };
 };
 
+/** When the start, the open conversation and the first word come after one press. */
+const firstWordsWith = async (inUse: readonly Press[]) => {
+  const room = createRoom({ inUse, onPress: async () => "done" });
+  room.count();
+  await room.presses(60);
+  const at = room.clock.now();
+  assert.equal(room.light(), "connecting");
+  await room.pass(1_000);
+  const first = (type: string) => room.wire.find(({ message }) => message.type === type)!.at - at;
+  const heardAt = room.log.find(({ event }) => event === "v3-listening")!.at - at;
+  const { length } = room.wordsHeard;
+  assert.deepEqual(room.wordsHeard, upTo(length), "every word, in order");
+  room.client.dispose();
+  return [first("conversation.start"), first("conversation.open"), heardAt];
+};
+
 const checks: readonly (readonly [name: string, run: () => Promise<void>])[] = [
   [
     "one tap keeps one session open through three exchanges and long pauses",
@@ -2570,24 +2586,9 @@ const checks: readonly (readonly [name: string, run: () => Promise<void>])[] = [
   [
     "the first press opens the conversation at once, and its words wait here until nobody presses again",
     async () => {
-      const starts = async (inUse: readonly Press[]) => {
-        const room = createRoom({ inUse, onPress: async () => "done" });
-        room.count();
-        await room.presses(60);
-        const at = room.clock.now();
-        assert.equal(room.light(), "connecting");
-        await room.pass(1_000);
-        const first = (type: string) =>
-          room.wire.find(({ message }) => message.type === type)!.at - at;
-        const heardAt = room.log.find(({ event }) => event === "v3-listening")!.at - at;
-        const { length } = room.wordsHeard;
-        assert.deepEqual(room.wordsHeard, upTo(length), "every word, in order");
-        room.client.dispose();
-        return [first("conversation.start"), first("conversation.open"), heardAt];
-      };
-      assert.deepEqual(await starts([]), await starts(["held"]));
-      const [start, open, heard] = await starts(["twice"]);
-      assert.deepEqual([start, open], (await starts([])).slice(0, 2));
+      assert.deepEqual(await firstWordsWith([]), await firstWordsWith(["held"]));
+      const [start, open, heard] = await firstWordsWith(["twice"]);
+      assert.deepEqual([start, open], (await firstWordsWith([])).slice(0, 2));
       near(heard, 400, "the first word goes out");
     },
   ],

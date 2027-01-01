@@ -18,7 +18,7 @@ import {
   type State,
 } from "../../state.ts";
 import { BatteryReadout } from "./battery.tsx";
-import { PencilIcon } from "./icons.tsx";
+import { PencilIcon, PressIcon } from "./icons.tsx";
 import { Light } from "./light.tsx";
 import { serviceName } from "./links.tsx";
 import { act, givePicture } from "./live.ts";
@@ -39,6 +39,7 @@ import {
 } from "./looks.ts";
 import { Behind, PlaceEvent, Placing, TakeEvent, takesDrops } from "./own-picture.tsx";
 import { pageOf } from "./shared.tsx";
+import { Shortcuts } from "./shortcuts.tsx";
 import { nameOf } from "./side.tsx";
 import { Where } from "./where.tsx";
 
@@ -114,9 +115,12 @@ const styles = {
     "& > button": { color: "inherit", textDecorationColor: "var(--muted-foreground)" },
   }),
 
+  /** His name, and how he is below it. */
+  who: css({ minWidth: 0 }),
   name: css({
     minWidth: 0,
-    padding: "0.35em 0.75em 0.45em",
+    maxWidth: "100%",
+    padding: "0.35em 0.75em 0.2em",
     borderRadius: "0.8em",
     textAlign: "start",
   }),
@@ -146,7 +150,7 @@ const styles = {
     fontSize: "0.9em",
     boxShadow: "var(--shadow-xs)",
     transition: "color 160ms ease",
-    "button:hover &": { color: "var(--foreground)" },
+    "button:hover &, &:hover": { color: "var(--foreground)" },
     "& > svg": { width: "1em", height: "1em", flex: "none" },
   }),
   meta: css({
@@ -154,7 +158,7 @@ const styles = {
     flexWrap: "wrap",
     alignItems: "center",
     gap: "0.3em 0.75em",
-    marginTop: "0.2em",
+    "div&": { padding: "0 0.75em 0.45em" },
   }),
   status: css({
     display: "block",
@@ -253,6 +257,7 @@ const styles = {
 export function Room(handle: Handle<{ boopler: Boopler; isOpen: boolean }>) {
   let isChanging = false;
   let isSure = false;
+  let isAtShortcuts = false;
   /** Somebody looks for the right spot of their own picture. */
   let isPlacing = false;
   let isTaking = false;
@@ -291,6 +296,7 @@ export function Room(handle: Handle<{ boopler: Boopler; isOpen: boolean }>) {
   function open(isOpen: boolean) {
     isChanging = isOpen;
     isSure = false;
+    isAtShortcuts = false;
     isPlacing = false;
     refusal = undefined;
     void handle.update();
@@ -352,7 +358,7 @@ export function Room(handle: Handle<{ boopler: Boopler; isOpen: boolean }>) {
     let called = nameOf(boopler, text);
     let primary = primaryStatus(boopler, text);
     let hint = hintOf(state, text);
-    let isClosed = !isChanging && !isPlacing;
+    let isClosed = !isChanging && !isPlacing && !isAtShortcuts;
 
     return (
       <section
@@ -381,7 +387,7 @@ export function Room(handle: Handle<{ boopler: Boopler; isOpen: boolean }>) {
           </output>
         )}
         <div
-          data-open={isChanging ? "" : undefined}
+          data-open={isChanging || isAtShortcuts ? "" : undefined}
           data-own={boopler.picture?.isUsed ? "" : undefined}
           mix={styles.panel}
         >
@@ -389,6 +395,9 @@ export function Room(handle: Handle<{ boopler: Boopler; isOpen: boolean }>) {
             <form key="placing" mix={[styles.placing, closes]}>
               <Placing isTaking={isTaking} />
             </form>
+          )}
+          {isAtShortcuts && (
+            <Shortcuts key="shortcuts" boopler={boopler} onClose={() => open(false)} />
           )}
           {isChanging && (
             <form key="change" mix={[styles.change, closes]}>
@@ -457,24 +466,40 @@ export function Room(handle: Handle<{ boopler: Boopler; isOpen: boolean }>) {
             </form>
           )}
           {isClosed && (
-            <button
-              key="name"
-              type="button"
-              title={him.change}
-              mix={[styles.name, on("click", () => open(true))]}
-            >
-              <span mix={styles.called}>
-                <strong>{called}</strong>
-                <span mix={styles.edit}>
-                  <PencilIcon />
-                  {him.edit}
+            <div key="who" mix={styles.who}>
+              <button
+                type="button"
+                title={him.change}
+                mix={[styles.name, on("click", () => open(true))]}
+              >
+                <span mix={styles.called}>
+                  <strong>{called}</strong>
+                  <span mix={styles.edit}>
+                    <PencilIcon />
+                    {him.edit}
+                  </span>
                 </span>
-              </span>
-              <span aria-live="polite" mix={styles.meta}>
-                {primary && <small mix={styles.status}>{primary}</small>}
-                {boopler.battery && <BatteryReadout battery={boopler.battery} text={him} />}
-              </span>
-            </button>
+              </button>
+              <div mix={styles.meta}>
+                <span aria-live="polite" mix={styles.meta}>
+                  {primary && <small mix={styles.status}>{primary}</small>}
+                  {boopler.battery && <BatteryReadout battery={boopler.battery} text={him} />}
+                </span>
+                <button
+                  type="button"
+                  mix={[
+                    styles.edit,
+                    on("click", () => {
+                      isAtShortcuts = true;
+                      void handle.update();
+                    }),
+                  ]}
+                >
+                  <PressIcon />
+                  {text.shortcuts.title}
+                </button>
+              </div>
+            </div>
           )}
           {isClosed && (
             <div key="lights" mix={styles.lights}>

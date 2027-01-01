@@ -1580,9 +1580,9 @@ export const openConnections = async ({
         ...(scripts.length ? scriptsIn(id, scripts, await scriptTitles(entry, signal)) : []),
       ];
     });
-    const devices = house.skills.onPress(rows(), boopler);
+    const own = house.skills.onPress(rows(), boopler);
     return [
-      ...devices.map(({ id, kind, name }) => deviceChoice(id, name, kind)),
+      ...own.map(({ id, kind, name }) => deviceChoice(id, name, kind)),
       ...(await Promise.all(each)).flat(),
     ];
   };

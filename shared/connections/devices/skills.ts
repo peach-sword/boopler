@@ -752,11 +752,11 @@ export const deviceSkills = (server: Speaks, howCareful: ReadHowCareful = () => 
     onPress: (rows: readonly Row[], boopler: string) => {
       const all = changeable(thingsFor(rows)).filter((one) => mayUse(one, boopler));
       return all.flatMap((one) => {
-        const { kind, name, node, part, whole } = one;
+        const { kind, name, node, part } = one;
         const its = kindsOnPress[kind];
         const isHarmless =
           its &&
-          !hasToRun(whole) &&
+          !hasToRun(one.whole) &&
           !isRisky(one, undefined, isAllowed(node)) &&
           !twinsOf(one, all).length;
         return isHarmless ? [{ id: `${node}|${part}`, name, kind: its }] : [];

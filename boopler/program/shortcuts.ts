@@ -52,10 +52,11 @@ export function readShortcuts(value: unknown): Shortcuts {
   );
 }
 
+const limit = () => AbortSignal.timeout(pressTimes.runMs);
+
 /** Does what's on a press, one after the other. Otherwise, two presses in a row could both see the lamp on, and both switch it off. */
 export function openShortcuts(onPress: Connections["onPress"]) {
   let last: Promise<unknown> = Promise.resolve();
-  const limit = () => AbortSignal.timeout(pressTimes.runMs);
 
   async function work(boopler: string, shortcut: Shortcut): Promise<readonly PressProblem[]> {
     if (shortcut.do === "ask") return [];

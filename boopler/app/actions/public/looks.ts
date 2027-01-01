@@ -469,6 +469,8 @@ export const panelStyles: Styles = {
   boxShadow: "var(--shadow-md)",
   // The quiet texts would be too weak on a picture.
   "--muted-foreground": "var(--secondary-foreground)",
+  // A long list must not reach beyond the window.
+  "&[data-open]": { maxHeight: "calc(100% - 2em)", overflow: "hidden auto" },
   // Nobody knows how dark or bright people's own picture is, and one has to be able to read on it.
   "&[data-own]": { background: "light-dark(rgb(255 255 255 / 0.74), rgb(38 36 33 / 0.7))" },
   [narrow]: {
