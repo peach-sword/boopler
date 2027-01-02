@@ -33,8 +33,9 @@ const TEMPERATURE: f32 = 0.25;
 const SEED: u64 = 7;
 /// Voices that he always has with him. Each one is ten seconds of speech that another model made up, in the form that this one needs. The
 /// README says how to make one. `voices.computer` in `boopler/app/state.ts` has the same names.
-const VOICES: [(&str, &[u8]); 2] = [
+const VOICES: [(&str, &[u8]); 3] = [
     ("jonas", include_bytes!("../voices/jonas.safetensors")),
+    ("lea", include_bytes!("../voices/lea.safetensors")),
     ("vera", include_bytes!("../voices/vera.safetensors")),
 ];
 
@@ -206,7 +207,7 @@ impl Voice {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let [folder, turns, voices @ ..] = arguments.as_slice() else {
-        return Err("boopler-speech <folder of Pokka's model> <smart-turn.onnx> <name=jonas, vera or a file>…".into());
+        return Err("boopler-speech <folder of Pokka's model> <smart-turn.onnx> <name=jonas, lea, vera or a file>…".into());
     };
     let voices: Vec<(String, PathBuf)> = voices
         .iter()

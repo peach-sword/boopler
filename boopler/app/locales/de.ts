@@ -581,6 +581,7 @@ export const de: Texts = {
       about: {
         own: "Deine eigene Stimme",
         jonas: "Junger Mann, entspannt",
+        lea: "Junge Frau, fröhlich",
         vera: "Frau, ruhig",
         marin: "Frau, die übliche von OpenAI",
         cedar: "Mann",

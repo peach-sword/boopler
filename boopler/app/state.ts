@@ -291,7 +291,7 @@ export const onlyKnowsText = (ai: Ai) => ai !== "openai" && ai !== "practice";
  */
 export const voices = {
   openai: ["marin", "cedar", "juni", "nuri", "flitz", "gleam", "meridian"],
-  computer: ["jonas", "vera"],
+  computer: ["jonas", "lea", "vera"],
 } as const;
 export type VoicesOf = keyof typeof voices;
 /** Somebody's own file, see `shared/computer-voice/README.md`. It comes first, because they have put it there themselves. */

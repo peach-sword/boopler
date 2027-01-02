@@ -60,6 +60,7 @@ const allowedBinaries = new Set([
   "phone/icon/light.png",
   "phone/modules/boopler-air/ios/boopler.webp",
   "shared/computer-voice/program/voices/jonas.safetensors",
+  "shared/computer-voice/program/voices/lea.safetensors",
   "shared/computer-voice/program/voices/vera.safetensors",
   "shared/rooms/overview.webp",
 ]);

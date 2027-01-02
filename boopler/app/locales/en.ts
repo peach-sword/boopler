@@ -657,6 +657,7 @@ export const en = {
       about: {
         own: "Your own voice",
         jonas: "Young man, relaxed",
+        lea: "Young woman, cheerful",
         vera: "Woman, calm",
         marin: "Woman, OpenAI's usual one",
         cedar: "Man",

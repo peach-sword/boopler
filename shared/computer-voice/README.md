@@ -55,7 +55,7 @@ Two people whom we don't know have packed the ears smaller. So we've compared ev
 exactly theirs, only rounded to 4 bits. With 8 bits, both hear just as well, but the small ones need half as much room again, and the better ones
 nearly twice as much. On a PC, 4 bits are 20 to 30 % faster. On a Mac's processor they're 40 % slower, but nobody notices these 0.05 seconds.
 
-**He has two voices: "Jonas" and "Vera".** They lie in the Rust program, in `program/voices`, and people pick one on the page. Until
+**He has three voices: "Jonas", "Lea" and "Vera".** They lie in the Rust program, in `program/voices`, and people pick one on the page. Until
 then, he has the first one. They're synthetic speech designed from a text description with
 [Qwen3-TTS-12Hz-1.7B-VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) (Apache-2.0) and encoded for Pokka with
 `encode_voice`, so he sounds the same on every computer and in both languages. No recording was used to design these voices.
