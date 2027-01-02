@@ -214,6 +214,7 @@ const createOfficialConversation = (
     log: options.log,
     ...(options.record === undefined ? {} : { record: options.record }),
     provider: {
+      stopsByItself: true,
       say,
       stopWork: (id, instead) => agent.stop(id, instead && exactly(instead)),
     },

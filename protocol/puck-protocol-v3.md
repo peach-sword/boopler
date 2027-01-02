@@ -344,6 +344,13 @@ never closes on release what it opened.
    what it has said by then would still play. So the companion acts on the first word that the provider
    writes down while Boopler speaks: it throws away its waiting output and sends `output.clear`. It doesn't
    matter who said the word. Codex's own app does the same.
+   **Not in the first 1.7 s (start) of what he says.** A word that's written then can still be the end of the
+   question. Measured on 2 January 2027, OpenAI writes the last word of a question down 1.0 to 1.4 s after
+   it was spoken, which is about when the answer begins. When the word came second, a short answer such
+   as "Paris." was thrown away, and nobody heard anything. A longer one lost its first second. Somebody who
+   really talks into the answer silences it as before: who began 0.3 s after Boopler was written down 1.3 to
+   1.6 s later, and so after this time. Only for words from his very first moment does the model have to stop
+   by itself. So this rule is only for a voice that does, and not for the ones on the computer.
 3. The client stops within 50 ms (**start**), throws away the unplayed frames and answers
    `output.cleared`. It sends no `output.ack` for them.
 4. The credit of all cleared frames returns with `output.cleared`. New output continues with the next

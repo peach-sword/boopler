@@ -685,6 +685,48 @@ const firstWordsWith = async (inUse: readonly Press[]) => {
   return [first("conversation.start"), first("conversation.open"), heardAt];
 };
 
+// A conversation that counts which pieces of his voice go through, and how often somebody silences him.
+const countedTalk = (stopsByItself = true) => {
+  let [passed, interruptions] = [0, 0];
+  const core = createConversationCore({
+    route: "official",
+    name: "official",
+    deviceId: "b-00000001",
+    conversationId: "c",
+    generation: 1,
+    events: {
+      heard: nothing,
+      audio: () => (passed += 1),
+      interrupted: () => (interruptions += 1),
+      work: nothing,
+      goodbye: nothing,
+      caption: nothing,
+      memoryCleared: nothing,
+      failed: nothing,
+    },
+    log: nothing,
+    provider: { ...(stopsByItself ? { stopsByItself } : {}), say: nothing, stopWork: nothing },
+  });
+  return {
+    core,
+    // He talks for so long, by the clock, so a slow computer changes nothing.
+    speaks: async (ms: number) => {
+      const until = performance.now() + ms;
+      while (performance.now() < until) {
+        core.hearProvider(loud);
+        await Bun.sleep(20);
+      }
+    },
+    counts: () => ({ passed, interruptions }),
+  };
+};
+
+const asksForACapital = ({ core }: ReturnType<typeof countedTalk>) => {
+  core.hear("user", "Wie heisst die Hauptstadt", false);
+  // 0.9 s without another piece.
+  core.hear("user", "", true);
+};
+
 const checks: readonly (readonly [name: string, run: () => Promise<void>])[] = [
   [
     "one tap keeps one session open through three exchanges and long pauses",
@@ -2137,6 +2179,51 @@ const checks: readonly (readonly [name: string, run: () => Promise<void>])[] = [
           assert.ok(!repeatsButler(`Danke, ${heard}`, `Hallo, hier ist ${spoken}.`));
           assert.ok(!repeatsButler(`${heard}, wie spät ist es?`, `Hallo, hier ist ${spoken}.`));
         }
+    },
+  ],
+  [
+    "the end of a question that's written late doesn't silence his answer, and a real interruption does",
+    async () => {
+      await Promise.all([
+        ...[100, 1_400].map(async (lateMs) => {
+          const its = countedTalk();
+          asksForACapital(its);
+          its.core.hear("assistant", "Paris.", false);
+          await its.speaks(lateMs);
+          its.core.hear("user", " von Frankreich?", false);
+          const before = its.counts();
+          await its.speaks(200);
+          assert.equal(its.counts().interruptions, 0, `written ${lateMs} ms after he has begun`);
+          assert.ok(its.counts().passed > before.passed, "one hears him to the end");
+          its.core.dispose();
+        }),
+        (async () => {
+          const its = countedTalk();
+          asksForACapital(its);
+          its.core.hear("assistant", "That's a long story.", false);
+          await its.speaks(2_000);
+          its.core.hear("user", "Stop", false);
+          const before = its.counts();
+          assert.equal(before.interruptions, 1);
+          await its.speaks(200);
+          assert.equal(its.counts().passed, before.passed, "he's silent at once");
+          its.core.dispose();
+        })(),
+        // A voice on this computer doesn't stop by itself, and it hears the whole question before it answers.
+        (async () => {
+          const its = countedTalk(false);
+          asksForACapital(its);
+          its.core.hear("assistant", "Paris.", false);
+          await its.speaks(300);
+          its.core.hear("user", "Stop", false);
+          assert.equal(
+            its.counts().interruptions,
+            1,
+            "silent at once, also right after he has begun",
+          );
+          its.core.dispose();
+        })(),
+      ]);
     },
   ],
   [

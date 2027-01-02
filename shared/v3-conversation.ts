@@ -44,6 +44,9 @@ const noAnswerMs = 3_000;
 const oldAnswerMs = 700;
 // Sound that comes after such a silence begins something new, also without a text.
 const cutSilenceMs = 1_000;
+// The last word of a question can be written this long after he has begun to answer it. Measured with
+// OpenAI on 2 January 2027: it's there 1.0 to 1.4 s after it was spoken, and sometimes he begins before that.
+const lateEndMs = 1_700;
 const resultMs = 10_000;
 // After so long, somebody can know what Boopler is asking. Their words also arrive a little late.
 const understandMs = 1_000;
@@ -167,6 +170,8 @@ export type ConversationCoreOptions = {
   // Development only: takes what was said, which the log never holds.
   readonly record?: ConversationObserver;
   readonly provider: {
+    // The voice stops by itself when somebody talks into its answer. Without this, only the host silences it.
+    readonly stopsByItself?: true;
     // Has the voice say exactly these words.
     readonly say: (text: string) => void;
     // Stops the backend's work, whose result nobody wants any more. If something comes instead, the voice says exactly that.
@@ -399,10 +404,16 @@ export const createConversationCore = ({
   // plays. So the first written word makes Boopler silent at once, the same as in Codex's own app. It
   // doesn't matter whose word it is. If the voice goes on, as after a "mhm", its next text opens the
   // speaker again. A cough writes no word, so it stops nothing.
+  //
+  // Right after he has begun, the word can still be the end of the question. Then a short answer such as
+  // "Paris." would be thrown away, and nobody would hear anything. So a voice that stops by itself goes on,
+  // and if somebody really talks into it, it stops a moment later. What he's asking right then doesn't
+  // count as heard, so no "yes" can be meant for it.
   const cutAnswer = () => {
     if (cutAt !== undefined || !isSpeaking()) return;
-    cutAt = now();
     for (const question of questions) question.said = "";
+    if (provider.stopsByItself && stretch && now() - stretch.startedAt < lateEndMs) return;
+    cutAt = now();
     clog("interrupted", { utterance: utteranceCount });
     parts?.interrupted(utteranceCount);
     notes.interrupted(stretch?.after ?? 0);
