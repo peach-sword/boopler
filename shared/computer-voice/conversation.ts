@@ -751,6 +751,10 @@ const createComputerVoiceConversation = (
       const isKept = await core.checkMemory();
       signal.throwIfAborted();
       if (!isKept) throw new ConversationError("internal", "the memory was cleared");
+      // People can talk already while the two programs start. On a busy computer, that can take longer than their question.
+      // They cost nothing, so they don't wait until somebody is sure.
+      mouth.warm().catch(() => fail("provider-unavailable", "mouth"));
+      ears.warm().catch(() => fail("provider-unavailable", "ears"));
       // Some AIs cost something as soon as they get to read what he knows.
       if (sure) {
         const stopped = Promise.withResolvers<void>();
@@ -767,9 +771,6 @@ const createComputerVoiceConversation = (
       text.ready.catch((error: unknown) =>
         fail(error instanceof ConversationError ? error.code : "provider-unavailable", "text-ai"),
       );
-      // People can talk already while the two programs start. On a busy computer, that can take longer than their question.
-      mouth.warm().catch(() => fail("provider-unavailable", "mouth"));
-      ears.warm().catch(() => fail("provider-unavailable", "ears"));
       listener = ears.listen({
         began: () => {
           talkingSince = now();
