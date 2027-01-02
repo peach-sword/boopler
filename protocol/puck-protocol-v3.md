@@ -303,8 +303,8 @@ never closes on release what it opened.
 
 - Send every captured frame in order from the first to the last, also silence and also while Boopler
   speaks. The client never gates sound by loudness.
-- At most eight frames wait for `input.ack`. Further frames wait in the client's ring: one second on
-  the puck (32,000 bytes, **start**), ten seconds on the phone (320,000 bytes). When the ring is
+- At most eight frames wait for `input.ack`. Further frames wait in the client's ring: on the
+  puck, 1.6 s (51,200 bytes), and up to 2.3 s before the conversation is open. On the phone, ten seconds (320,000 bytes). When the ring is
   full, the client closes the conversation as a lost connection. It never drops or repeats samples
   in the middle.
 - The companion's queue to the provider holds at most 15 seconds (480,000 bytes, **start**). Beyond
@@ -1086,6 +1086,22 @@ keeps all of it, closes with "kept"
   The program takes it off the list with everything about it, because somebody may sell it, and answers 204. An older
   program answers 404, and then it's still in the list there until its person removes it.
 
+### Erasing it over the cable
+
+The computer on its USB cable can make it new as well, for example before somebody gives it away. The software has no page for it yet.
+
+| From        | Message      | Meaning                                                                                  |
+| ----------- | ------------ | ---------------------------------------------------------------------------------------- |
+| The program | `erase`      | Erase everything, the Wi-Fi as well. It only counts after `prove` on the same connection |
+| The Boopler | `not-yours`  | `prove` is missing or was wrong. Nothing has happened                                    |
+| The Boopler | `ok`         | Everything is erased, and it has read it back. It comes within 30 s                      |
+| The Boopler | `not-erased` | That didn't work, or something is still there                                            |
+
+- **`ok` only comes at the very end,** never for having begun.
+- **If somebody pulls the cable,** it finishes at its next start, and nobody hears that. So no answer never means that nothing was erased.
+- **The page asks once before it begins,** because nobody can undo it. It only says "erased" after `ok`. After `not-erased`, a pulled
+  cable or 30 s without an answer, it says that it isn't confirmed, and offers to try again.
+
 ### What it protects
 
 From its first connection with the secret, everything is as strict as with a certificate that somebody installed by hand. Nobody
@@ -1245,6 +1261,10 @@ lifts, not when it lands.
 **Why the companion waits with the paid part:** a session with OpenAI's voice costs at least 15 seconds as soon as it's started, about
 1.25 cents. The connection to it can be made before that and is free. It took 0.62 to 1.16 s in four tries on 1 January 2027, so the 400 ms are over
 before it's there. From the press to green, it took 0.93 to 1.62 s without shortcuts and 1.01 to 1.16 s with them (four tries each).
+
+**It opens as soon as it can after `conversation.sure`,** because a real one only holds 2.3 s of sound until then. In five tries on 2 January 2027, it was
+open 0.61 to 0.98 s after it, and at most 1.44 s after the press. Nearly all of that is OpenAI's: its connection was ready 0.24 s after
+`conversation.sure`, and `session.start` went out with it.
 
 ### The messages
 
