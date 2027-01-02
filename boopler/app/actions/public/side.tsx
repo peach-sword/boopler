@@ -6,7 +6,7 @@ import { isLowBattery, lowBatteryBlinkMs, views, type Boopler, type View } from 
 import { BatteryCompact, lowBatteryDot } from "./battery.tsx";
 import { PlusIcon, viewIcons } from "./icons.tsx";
 import { act } from "./live.ts";
-import { behind, mini, narrow, opens, ringOf, tile, upright } from "./looks.ts";
+import { behind, mini, narrow, opens, signOf, ringNow, tile, upright } from "./looks.ts";
 import { pageOf } from "./shared.tsx";
 
 export const nameOf = ({ name, room }: Pick<Boopler, "name" | "room">, text: Texts) =>
@@ -193,7 +193,7 @@ export function Side(handle: Handle<{ now: View }>) {
               <li key={one.id}>
                 <a
                   href={`/${one.id}`}
-                  data-light={ringOf(one.light)}
+                  data-light={ringNow(one)}
                   style={{ "--light": one.color, "--thinking": one.thinkingColor }}
                   aria-current={current(one.id)}
                   mix={[styles.boopler, opens(one.id)]}
@@ -203,7 +203,7 @@ export function Side(handle: Handle<{ now: View }>) {
                       mix={mini({
                         color: one.color,
                         thinkingColor: one.thinkingColor,
-                        light: one.light,
+                        light: signOf(one),
                         size: "1.2em",
                         isDarkWhenOff: true,
                         isLowBatteryBlink: isLowBlink,

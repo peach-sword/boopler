@@ -132,6 +132,19 @@ async function boopler(name: string) {
   };
 }
 
+/** What his picture on the page does about a press, one after the other. */
+const seenOnPage = async (press: () => Promise<unknown>) => {
+  let all: unknown[] = [];
+  let stop = program.watch(() => {
+    let { pressed } = program.state().booplers.find(({ id }) => id === office)!;
+    if (all.at(-1) !== pressed) all.push(pressed);
+  });
+  await press();
+  await Bun.sleep(1_100);
+  stop();
+  return all;
+};
+
 const lamp = (name: string) => home.lamps.find((one) => one.name === name)!;
 const thing = (name: string) => home.things.find((one) => one.names.startsWith(name))!;
 let choices: Choice[] = [];
@@ -251,6 +264,18 @@ const checks: Readonly<Record<string, () => Promise<void>>> = {
     home.now.waitMs = 0;
     assert.ok(a.ok && b.ok);
     assert.equal(lamp("Ceiling lamp").isOn, before);
+    one.client.dispose();
+  },
+  "the picture on the page counts along, turns, and says what came of it": async () => {
+    let one = await boopler("Office");
+    await one.client.until(() => one.inUse().length > 0, 2_000);
+    home.now.waitMs = 500;
+    assert.deepEqual(await seenOnPage(() => one.press("twice")), [1, 2, "runs", "done", undefined]);
+    home.now.waitMs = 0;
+    assert.deepEqual(await seenOnPage(() => one.press("held")), ["hold", "done", undefined]);
+    assert.deepEqual(await seenOnPage(one.pressOnce), [1, undefined]);
+    await one.pressOnce();
+    await Bun.sleep(700);
     one.client.dispose();
   },
   "what isn't there any more fails, and the rest still happens": async () => {

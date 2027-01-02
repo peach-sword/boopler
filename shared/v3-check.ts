@@ -4,8 +4,8 @@ import { createConversationLight } from "./conversation-light.ts";
 import type { DeviceStatus } from "./adding/steps.ts";
 import { createManualClock } from "./manual-clock.ts";
 import { aboveAudibleFloor, int16ToBytes } from "./pcm.ts";
-import { createPresses, type Press } from "./press.ts";
-import type { PuckLight } from "./puck-light.ts";
+import { createPresses, type Press, type PressCount } from "./press.ts";
+import { countedLights, type PuckLight } from "./puck-light.ts";
 import { repeatsButler } from "./v3-echo.ts";
 import {
   createConversationClient,
@@ -38,6 +38,8 @@ import { createConversationSession, type PressOutcome } from "./v3-session.ts";
 // companion's gateway, with a stand-in for the voice provider. Time is controlled, so minutes of
 // conversation take a moment and every deadline is exact. No network, sound card or account.
 const frameMs = 20;
+const on = (count: PressCount, lights?: number) =>
+  countedLights(count, lights).flatMap((isOn, at) => (isOn ? [at] : []));
 const loud = int16ToBytes(
   Int16Array.from({ length: 320 }, (_, index) =>
     Math.round(6_000 * Math.sin((2 * Math.PI * 300 * index) / 16_000)),
@@ -104,6 +106,7 @@ const createRoom = (options: RoomOptions = {}) => {
   let opened = 0;
   let closes = 0;
   const asked: (string | undefined)[] = [];
+  const seenCounts: (PressCount | undefined)[] = [];
   const pressed: string[] = [];
   let providerSpeech: { source: SpeechSource; frames: number }[] = [];
   let utterance = 0;
@@ -193,6 +196,7 @@ const createRoom = (options: RoomOptions = {}) => {
       clock,
       ...(options.deviceStatus ? { onStatus: () => undefined } : {}),
       ...(options.onPress ? { onPress: options.onPress } : {}),
+      onCount: (count) => seenCounts.push(count),
       log: (event, fields) => {
         log.push({ event, at: clock.now(), fields: { ...fields } });
         windowLight.observe({ event, ...fields });
@@ -306,7 +310,14 @@ const createRoom = (options: RoomOptions = {}) => {
     }
   };
 
-  const finger = createPresses({ clock, inUse: () => options.inUse ?? [], talks: client });
+  // What the ring counts, and what the companion knows of it, each with its time.
+  const counts: (readonly [PressCount | undefined, number])[] = [];
+  const finger = createPresses({
+    clock,
+    inUse: () => options.inUse ?? [],
+    onCount: (count) => counts.push([count, clock.now()]),
+    talks: client,
+  });
   // Each number is how long the finger stays down, or how long it's away, by turns.
   const presses = async (...times: readonly number[]) => {
     for (const [index, ms] of times.entries()) {
@@ -326,6 +337,9 @@ const createRoom = (options: RoomOptions = {}) => {
     asked,
     pressed,
     presses,
+    counts,
+    afterCount: finger.afterCount,
+    seenCounts,
     pass,
     say,
     settle,
@@ -2834,6 +2848,103 @@ const checks: readonly (readonly [name: string, run: () => Promise<void>])[] = [
         .inject(JSON.stringify({ type: "conversation.start", generation: 4, press: 1 }));
       await room.settle();
       assert.equal(room.messages("error").at(-1)?.message.code, "conversation-order");
+      room.client.dispose();
+    },
+  ],
+  [
+    "his ring counts the presses from the moment that the finger lands, and then goes on as ever",
+    async () => {
+      assert.deepEqual(on(1), [1, 4, 7, 10, 13]);
+      assert.deepEqual(on(2), [1, 2, 4, 5, 7, 8, 10, 11, 13, 14]);
+      assert.equal(on(3).length, 15);
+      for (let lights = 9; lights <= 30; lights += 1) {
+        const [first, second] = [on(1, lights), on(2, lights)];
+        assert.ok(first.every((light) => second.includes(light)));
+        const gaps = first.map((light, n) =>
+          n + 1 < first.length ? first[n + 1]! - light : first[0]! + lights - light,
+        );
+        assert.ok(gaps.filter((gap) => gap !== 3).length <= 1, `${lights} lights: ${gaps}`);
+        assert.ok(
+          gaps.every((gap) => gap >= 2 && gap <= 4),
+          `${lights} lights: ${gaps}`,
+        );
+      }
+
+      const inUse: readonly Press[] = ["twice", "three-times", "held"];
+      const counted = async (
+        uses: readonly Press[],
+        times: readonly number[],
+        onPress: () => Promise<PressOutcome> = async () => "done",
+      ) => {
+        const room = createRoom({ inUse: uses, onPress });
+        room.client.connect();
+        await room.pass(100);
+        const from = room.clock.now();
+        await room.presses(...times);
+        await room.pass(1_500);
+        room.client.dispose();
+        return {
+          ring: room.counts.map(([count, at]) => [count, Math.round(at - from)]),
+          seen: room.seenCounts,
+        };
+      };
+      // One press: the first third stays until it's clear that nobody presses again.
+      assert.deepEqual(await counted(inUse, [100]), {
+        ring: [
+          [1, 0],
+          [undefined, 500],
+        ],
+        seen: [1, undefined],
+      });
+      assert.deepEqual(await counted(inUse, [100, 180, 100, 180, 100]), {
+        ring: [
+          [1, 0],
+          [2, 280],
+          [3, 560],
+          [undefined, 910],
+        ],
+        seen: [1, 2],
+      });
+      // Two are clear right away if three aren't in use. One sees them for a moment all the same.
+      assert.deepEqual((await counted(["twice"], [100, 180, 60])).ring, [
+        [1, 0],
+        [2, 280],
+        [undefined, 630],
+      ]);
+      // Two that mean nothing.
+      assert.deepEqual(await counted(["three-times"], [100, 180, 100]), {
+        ring: [
+          [1, 0],
+          [2, 280],
+          [undefined, 780],
+        ],
+        seen: [1, 2, undefined],
+      });
+      assert.deepEqual((await counted(["held"], [1_500])).ring, [
+        [1, 0],
+        ["hold", 1_000],
+        [undefined, 1_500],
+      ]);
+      assert.deepEqual((await counted(["held"], [4_500])).ring, [
+        [1, 0],
+        ["hold", 1_000],
+        ["empty", 3_000],
+        [undefined, 4_000],
+      ]);
+      // Without anything on a press, and in a conversation, it's the same as ever.
+      assert.deepEqual(await counted([], [100, 600, 100]), { ring: [], seen: [undefined] });
+      const room = createRoom({ inUse, onPress: async () => "done" });
+      await room.presses(100, 800);
+      room.counts.length = 0;
+      await room.presses(100, 150, 100, 800);
+      assert.deepEqual([room.counts, room.light()], [[], "off"]);
+      // What came of it waits until the ring has counted.
+      await room.presses(100, 180, 100, 180, 20);
+      const order: string[] = [];
+      room.afterCount(() => order.push("shown"));
+      assert.deepEqual(order, []);
+      await room.pass(400);
+      assert.deepEqual(order, ["shown"]);
       room.client.dispose();
     },
   ],

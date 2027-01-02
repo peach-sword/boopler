@@ -1,4 +1,5 @@
 import type { Quarters, Show } from "./adding/steps.ts";
+import { pressTimes, type PressCount } from "./press.ts";
 
 // What the puck's ring says, for the phone, the desktop simulator and both desktop windows. The
 // colours and times are the approved ones of the landing page's button.
@@ -143,6 +144,32 @@ export const ringShowMsOf = (show: RingShow, isReduced = false) => {
 export const shownLightOf = (show: RingShow) =>
   show === "thinking" || show === "failed" ? "thinking" : "listening";
 export const isInQuarters = (degrees: number, quarters: Quarters) => degrees < quarters * 90;
+
+/** How many lights he has around his button. Whoever draws fewer or more of them says so. */
+export const ringLights = 15;
+
+/**
+ * Which of his lights are on while the ring counts presses, clockwise from the top. A third of them is spread over the whole ring at the same
+ * distance, and never lies on one side. It begins with the light at the bottom, so both sides look the same. Each press adds the next one
+ * clockwise of each of these. With a number that three doesn't divide, such as 14 or 16, one of the gaps is one light shorter or longer.
+ */
+export const countedLights = (count: PressCount, lights = ringLights): readonly boolean[] => {
+  const isWhole = count === 3 || count === "hold" || count === "empty";
+  const thirds = Math.max(1, Math.round(lights / 3));
+  const starts = Array.from({ length: thirds }, (_, n) => Math.round((n * lights) / thirds));
+  const bottom = Math.floor(lights / 2);
+  return Array.from({ length: lights }, (_, light) => {
+    const at = (light - bottom + lights) % lights;
+    return isWhole || starts.includes(at) || (count === 2 && starts.includes(at - 1));
+  });
+};
+/** It runs empty clockwise from the top, for somebody who has held him for too long. Without motion, it's dark right away. */
+export const isEmptied = (degrees: number, elapsedMs: number, isReduced = false) =>
+  isReduced || degrees < (elapsedMs / pressTimes.emptyMs) * 360;
+
+/** What the ring counts has the color for thinking, as the light that follows. Once he hears somebody, nothing may hide that. */
+export const countOn = (light: PuckLight, count: PressCount | undefined) =>
+  light === "listening" || light === "thinking" ? undefined : count;
 
 // The comet's brightness around the ring, clockwise from its turning point: a long tail, then the head.
 export const cometStops = [

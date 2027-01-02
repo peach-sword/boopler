@@ -13,10 +13,11 @@ import type {
   PressTo,
   Service,
 } from "../../shared/connections/types.ts";
-import type { presses as sharedPresses, Press } from "../../shared/press.ts";
+import type { presses as sharedPresses, Press, PressCount } from "../../shared/press.ts";
 import type {
   lowBatteryBlink as sharedLowBatteryBlink,
   lowBatteryPercent as sharedLowBatteryPercent,
+  pressShows as sharedPressShows,
   PuckLight,
 } from "../../shared/puck-light.ts";
 import type { Why } from "../../shared/text-ais/local/here.ts";
@@ -154,6 +155,8 @@ export interface Boopler {
   thinkingColor: Color;
   /** What his ring shows now. */
   light: PuckLight;
+  /** What it does about a press right now, if somebody has put something on one. Missing nearly all the time. */
+  pressed?: Pressed | undefined;
   /** Whether he has a connection right now. Without one, he sleeps until somebody presses him. */
   isConnected: boolean;
   /** When he had a connection last, as an ISO time. Missing if he never had one. */
@@ -168,6 +171,12 @@ export interface Boopler {
   picture?: OwnPicture | undefined;
   shortcuts: Shortcuts;
 }
+
+/** It counts them, turns while something runs, and says what came of it. */
+export type Pressed = Exclude<PressCount, "empty"> | "runs" | "done" | "failed";
+export const pressShowMs = { done: 900, failed: 840 } as const satisfies {
+  [Result in keyof typeof sharedPressShows]: (typeof sharedPressShows)[Result]["ms"];
+};
 
 /** What people have put on two presses, three, and a long one. One press always talks to the AI. */
 export type Shortcuts = Partial<Record<Press, Shortcut>>;

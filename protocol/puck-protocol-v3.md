@@ -1213,6 +1213,32 @@ This only counts while it's off and at rest. Without any entry in `shortcuts`, e
 - **It's silent.** Somebody may press twice because a baby sleeps. So there's no sound before it's clear that it's only one press,
   not even the one for a failure, and never one for a press with an action. Everything is on the ring.
 
+### The ring counts
+
+**A proposal until the hardware team has confirmed it on the real ring.** People see at once that it has noticed each press. This only counts if there's
+an entry in `shortcuts`, and not in a conversation: there, a press ends it as always.
+
+| What the finger does          | What the ring shows                                                                                     |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Goes down for the first time  | A third of the lights, evenly spread over the whole ring: the one at the bottom and every third from it |
+| Goes down for the second time | Two thirds: the next light clockwise of each of these as well                                           |
+| Goes down for the third time  | All of them                                                                                             |
+| Is down for 1 s, with `held`  | All of them, still. That means: let go now                                                              |
+| Is down for 3 s, with `held`  | Runs empty, clockwise from the top, in 1 s (**start**). It was too long, and off comes next             |
+
+- **The color is the one for thinking, and nothing moves.** So nobody takes it for green, and with reduced motion it's the same. Only "runs empty" is
+  dark right away then.
+- **It begins when the button goes down,** so one press feels as fast as without it. Nothing waits for the ring.
+- **Each count stays for at least 350 ms** (**start**), also if everything is clear before. Then it goes on as below: turning, then `done`, `failed` or
+  green. After a single press, it stays until nobody can press again, and then turns until it's green. Green comes at once in any case.
+- **A third is a third of the lights, never an arc on one side.** With 15 lights, that's 5, 10 and 15, each time at the same distance. If three
+  doesn't divide the number, one gap is one light shorter or longer: with 14, the gaps are 3, 3, 3, 3 and 2, and with 16 they're 3, 3, 3, 3 and 4.
+  `countedLights` in [`puck-light.ts`](../shared/puck-light.ts) works it out for any number.
+- **Open:** three presses and a long one both end with a whole ring. The hardware team says whether that's clear enough.
+
+The companion hears of the first press with `"waits": true` and of a second one with the `conversation.close` that follows. So the picture on its page counts
+along without any message of its own. With only `held` in use, it shows the whole ring once the press is over.
+
 [`press.ts`](../shared/press.ts) has these rules as code, with the times in `pressTimes`. The test app runs on it. It acts when the finger
 lifts, not when it lands.
 

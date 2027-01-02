@@ -152,6 +152,8 @@ only says what was pressed, and hears whether it worked ([section 17 of the prot
 - **"On or off" counts for everything on that press together.** If one of the lamps is on, all of them go off. Blinds count by themselves.
 - **"Fixed prompt"** opens a conversation that begins with the prompt, up to 1,000 characters. He doesn't read it out. He answers, or asks back if the prompt
   says so, and it goes on like any other. Nobody can try that on the page, because only a press opens his microphone.
+- **His ring counts the presses,** and the picture of him on the page does the same (`program/pressed.ts`): a third of his lights, two thirds, all of them. The
+  rules are in [the protocol](../protocol/puck-protocol-v3.md#the-ring-counts), and the real one doesn't do it yet.
 
 - **By voice:** "When I press you twice, turn off the living room lights." He saves it, does nothing of it now, and repeats it in one sentence. If something is on that press
   already, he asks first. Before the small AI says what to save, it writes down when the user wants it and what it is. Without these two fields, a "turn off the

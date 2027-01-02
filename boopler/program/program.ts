@@ -61,6 +61,7 @@ import { openKeys } from "./keys.ts";
 import { openOwnPictures } from "./own-pictures.ts";
 import { notWhileItTrains, openFromGoogle } from "./from-google.ts";
 import { openSaid } from "./said.ts";
+import { openPressed } from "./pressed.ts";
 import { openShortcuts, readShortcut } from "./shortcuts.ts";
 import { checkSettings, openSettings } from "./settings.ts";
 import { openLocalAi, type LocalAiAt } from "./local-ai.ts";
@@ -609,7 +610,12 @@ export async function openProgram(options: ProgramOptions) {
   }
 
   /** Somebody has pressed him twice, three times or for long. His ring shows what came of it. */
-  async function press(id: string, which: Press): Promise<PressOutcome> {
+  let pressed = openPressed((id, now) => booplers.note(id, { pressed: now }));
+  const press = (id: string, which: Press) =>
+    pressed.runs(id, which, doShortcut(id, which), (outcome) =>
+      typeof outcome === "string" ? outcome : "talk",
+    );
+  async function doShortcut(id: string, which: Press): Promise<PressOutcome> {
     // While the page asks which one looks like him, he may be somebody else's.
     let its = adding.isDoubtful(id) ? undefined : booplers.shortcut(id, which);
     if (!its) return "failed";
@@ -697,6 +703,7 @@ export async function openProgram(options: ProgramOptions) {
       },
       settingsOf: (id) => booplers.settingsOf(id, settings.all(), settings.language()),
       onPress: press,
+      onCount: pressed.counts,
       onDevice(id, event) {
         if (event.type === "status") {
           booplers.note(id, { battery: batteryIn(event.status) });

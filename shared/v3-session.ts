@@ -24,7 +24,7 @@ import {
   type V3ClientMessage,
   type V3ServerMessage,
 } from "./v3-protocol.ts";
-import { pressTimes, type Press } from "./press.ts";
+import { pressTimes, type Press, type PressCount } from "./press.ts";
 import { createThinking, type Thinking } from "./v3-thinking.ts";
 
 export type V3Transport = {
@@ -51,6 +51,8 @@ export type V3SessionOptions = {
   readonly onThinking?: (isThinking: boolean) => void;
   // Does what the person has put on this press. With a sentence, the device starts a conversation for it.
   readonly onPress?: (press: Press) => Promise<PressOutcome>;
+  // What his ring counts while it isn't clear yet what somebody presses, as far as a companion can know it. Then nothing any more.
+  readonly onCount?: (count: PressCount | undefined) => void;
 };
 
 export type PressOutcome = "done" | "failed" | { readonly asks: string };
@@ -87,6 +89,7 @@ type Conversation = {
   openedAt?: number;
   voice?: VoiceConversation;
   readonly sure?: PromiseWithResolvers<void>;
+  isSure: boolean;
   timer?: InactivityTimer;
   readonly thinking: Thinking;
   readonly cancels: Set<() => void>;
@@ -144,6 +147,7 @@ export const createConversationSession = ({
   onStatus,
   onThinking,
   onPress,
+  onCount,
 }: V3SessionOptions) => {
   const connectionId = crypto.randomUUID();
   const slog = (event: string, fields: V2LogFields = {}) =>
@@ -405,6 +409,11 @@ export const createConversationSession = ({
   ) => {
     if (!isLive(conversation)) return;
     conversation.state = "retiring";
+    if (!conversation.isSure) {
+      // It was the first press of several, or it has become a long one.
+      const isLong = clock.now() - conversation.startedAt >= pressTimes.heldMs;
+      count(reason === "tap" ? (isLong ? "hold" : 2) : undefined);
+    }
     conversation.timer?.stop();
     conversation.thinking.stop();
     conversation.voice?.cancelWork();
@@ -509,8 +518,21 @@ export const createConversationSession = ({
     };
   };
 
+  let cancelCount: (() => void) | undefined;
+  const count = (now: PressCount | undefined) => {
+    cancelCount?.();
+    // Two presses can also be nothing at all, and then nobody says any more about them.
+    const isOver = () => onCount?.(undefined);
+    cancelCount =
+      now === undefined || now === 1
+        ? undefined
+        : clock.schedule(pressTimes.heldMs + pressTimes.nextMs, isOver);
+    onCount?.(now);
+  };
+
   // Each number runs once. In a conversation, a press only ends it, so nothing runs then either.
   const receivePress = async (number: number, press: Press) => {
+    cancelCount?.();
     if (!current) watchIdle();
     if (number > lastPress) {
       lastPress = number;
@@ -546,6 +568,7 @@ export const createConversationSession = ({
         inactivityLimits.defaultSeconds,
       startedAt: clock.now(),
       ...(message.waits ? { sure: Promise.withResolvers<void>() } : {}),
+      isSure: message.waits !== true,
       state: "opening",
       thinking: createThinking({
         clock,
@@ -582,6 +605,7 @@ export const createConversationSession = ({
       },
     };
     current = conversation;
+    count(conversation.isSure ? undefined : 1);
     slog("v3-start", {
       generation: conversation.generation,
       conversationId: conversation.id,
@@ -728,7 +752,10 @@ export const createConversationSession = ({
     }
     if (message.type === "conversation.sure") {
       if (message.generation > lastGeneration) return refuse("conversation-order");
-      if (current?.generation === message.generation) current.sure?.resolve();
+      if (current?.generation !== message.generation || current.isSure) return;
+      current.isSure = true;
+      count(undefined);
+      current.sure?.resolve();
       return;
     }
     if (message.type === "conversation.close") {

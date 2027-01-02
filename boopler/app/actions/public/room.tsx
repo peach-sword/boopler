@@ -23,6 +23,7 @@ import { BinIcon, CheckIcon, PencilIcon, PlusIcon, PressIcon } from "./icons.tsx
 import { Light } from "./light.tsx";
 import { serviceName } from "./links.tsx";
 import { act, givePicture } from "./live.ts";
+import { countMask } from "./light-ring.ts";
 import {
   byFinger,
   choice,
@@ -33,8 +34,10 @@ import {
   onWall,
   opens,
   panelStyles,
+  ringNow,
   ringOf,
   roomStyles,
+  thirdsOf,
   unseen,
   view,
 } from "./looks.ts";
@@ -58,6 +61,8 @@ const lights = [
   },
 ] as const;
 type Shown = (typeof lights)[number];
+
+const masks: Record<number, string> = { 1: countMask(1), 2: countMask(2), 3: countMask(3) };
 
 function primaryStatus({ battery, isMissing, light }: Boopler, { him }: Texts) {
   if (light !== "off") return him[light];
@@ -306,7 +311,8 @@ export function Room(handle: Handle<{ boopler: Boopler; isOpen: boolean }>) {
     let { state, text } = pageOf(handle);
     let { him } = text;
     let blinkCount = boopler.lowBatteryBlink ?? 0;
-    if (boopler.light !== "off" || shown) {
+    let isBusy = boopler.light !== "off" || boopler.pressed !== undefined;
+    if (isBusy || shown) {
       seenBlink = blinkCount;
       if (isLowBlink) stopBlink();
     } else if (blinkCount > seenBlink) {
@@ -326,14 +332,13 @@ export function Room(handle: Handle<{ boopler: Boopler; isOpen: boolean }>) {
         );
       });
     }
-    let dataLight =
-      boopler.light !== "off"
-        ? ringOf(boopler.light)
-        : shown
-          ? ringOf(shown.light)
-          : isLowBlink
-            ? "low-battery"
-            : undefined;
+    let dataLight = isBusy
+      ? ringNow(boopler)
+      : shown
+        ? ringOf(shown.light)
+        : isLowBlink
+          ? "low-battery"
+          : undefined;
     let called = nameOf(boopler, text);
     let primary = primaryStatus(boopler, text);
     let hint = hintOf(state, text);
@@ -342,7 +347,13 @@ export function Room(handle: Handle<{ boopler: Boopler; isOpen: boolean }>) {
     return (
       <section
         data-light={dataLight}
-        style={{ "--light": boopler.color, "--thinking": boopler.thinkingColor }}
+        style={{
+          "--light": boopler.color,
+          "--thinking": boopler.thinkingColor,
+          ...(dataLight === "counting"
+            ? { "--part": masks[thirdsOf(boopler.pressed)], "--thirds": thirdsOf(boopler.pressed) }
+            : {}),
+        }}
         aria-label={called}
         mix={[
           view(isOpen),

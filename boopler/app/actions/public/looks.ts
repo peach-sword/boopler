@@ -1,6 +1,7 @@
 import { attrs, createElement, createMixin, css, on, type MixInput } from "remix/component";
 
 import { mergeStyles, visuallyHidden, type Styles } from "#remixcn/lib/styles.ts";
+import type { PressCount } from "../../../../shared/press.ts";
 import type { PuckLight } from "../../../../shared/puck-light.ts";
 import { routes } from "../../routes.ts";
 import {
@@ -380,6 +381,22 @@ const lies = ({ x, y, zoom }: Spot, ratio: number) => ({
 export const ringOf = (light: PuckLight) =>
   light === "off" ? undefined : light === "listening" ? light : "connecting";
 
+/** The same with what it does about a press. Once he hears somebody, only that counts. */
+export function ringNow({ light, pressed }: Pick<Boopler, "light" | "pressed">) {
+  if (!pressed || light === "listening" || light === "thinking") return ringOf(light);
+  if (pressed === "runs") return "connecting";
+  return typeof pressed === "string" && pressed !== "hold" ? pressed : "counting";
+}
+/** How many thirds of it are on while it counts. */
+export const thirdsOf = (pressed: PressCount | string | undefined) =>
+  typeof pressed === "number" ? pressed : 3;
+/** For his sign, which is too small for single lights. */
+export const signOf = (boopler: Pick<Boopler, "light" | "pressed">): PuckLight => {
+  let ring = ringNow(boopler);
+  if (ring === "done" || ring === "listening") return "listening";
+  return ring === undefined ? "off" : "connecting";
+};
+
 /**
  * His light on what's behind him, in the color that his ring has. `--his-light` says how much of it falls where, and `--glows` how bright it is.
  * By day, a light in a color takes the other ones away from a white wall. In the evening, it adds its own.
@@ -410,8 +427,9 @@ const hisLight = mergeStyles(
 const shines = css(
   mergeStyles(hisLight, {
     ":where([data-light='listening']) &": { "--glows": "1" },
-    ":where([data-light='connecting']) &": {
-      "--glows": "0.85",
+    ":where([data-light='done']) &": { "--glows": "1" },
+    ":where([data-light='connecting'], [data-light='counting'], [data-light='failed']) &": {
+      "--glows": "calc(0.85 * var(--thirds, 3) / 3)",
       "--color": "var(--thinking, var(--connecting))",
     },
     ":where([data-light='low-battery']) &": {

@@ -1,7 +1,7 @@
 import { css, Fragment, type Handle } from "remix/component";
 
 import type { Styles } from "#remixcn/lib/styles.ts";
-import { lowBatteryBlink } from "../../state.ts";
+import { lowBatteryBlink, pressShowMs } from "../../state.ts";
 import { arcMask } from "./light-ring.ts";
 import { addresses, byMode } from "./looks.ts";
 import { picturesOf } from "./shared.tsx";
@@ -93,10 +93,35 @@ const styles = {
       opacity: 1,
       animation: "puck-breath 1.7s ease-in-out infinite",
     },
-    ":where([data-light='part']) &": { opacity: 1, maskImage: "var(--part)" },
+    ":where([data-light='part'], [data-light='counting']) &": {
+      opacity: 1,
+      maskImage: "var(--part)",
+    },
     [calm]: { ":where([data-light]) &": { animation: "none" } },
+    // What came of a press: once and calm, or two blinks. Nothing moves there, so it's the same without motion.
+    "@keyframes puck-done": {
+      "0%, 100%": { opacity: 0.001 },
+      "15%, 55%": { opacity: 1 },
+    },
+    "@keyframes puck-failed": {
+      "0%, 36%, 58%, 100%": { opacity: 0.001 },
+      "6%, 30%, 64%, 88%": { opacity: 1 },
+    },
+    ":where([data-light='done']) &&": {
+      animation: `puck-done ${pressShowMs.done}ms linear 1 forwards`,
+    },
+    ":where([data-light='failed']) &&": {
+      animation: `puck-failed ${pressShowMs.failed}ms linear 1 forwards`,
+    },
   }),
-  breathLight: css({ ...light, backgroundColor: "var(--light, var(--listening))" }),
+  breathLight: css({
+    ...light,
+    backgroundColor: "var(--light, var(--listening))",
+    ":where([data-light='counting'], [data-light='failed']) &": {
+      transition: "none",
+      backgroundColor: "var(--thinking, var(--connecting))",
+    },
+  }),
   /** Right as a conversation ends at <= 5% battery (not charging), the whole ring blinks red 3 times and goes off. */
   lowBattery: css({
     ...layer,
@@ -121,7 +146,7 @@ const styles = {
 
 /**
  * The pictures of the Boopler, with the light in his ring. `data-light` on an element further up says what the ring does,
- * `connecting`, `listening`, `part`, or `low-battery`, and `--thinking` and `--light` in which color. Without it, the ring is dark.
+ * `connecting`, `listening`, `part`, `counting`, `done`, `failed`, or `low-battery`, and `--thinking` and `--light` in which color. Without it, the ring is dark.
  */
 export function Light(handle: Handle) {
   return () => {

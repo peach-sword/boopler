@@ -60,7 +60,7 @@ interface Leaving {
 const leavingMs = 365 * 24 * 60 * 60 * 1000;
 
 /** What only counts while the program runs. */
-type Live = Pick<Boopler, "light" | "isConnected" | "battery" | "lowBatteryBlink">;
+type Live = Pick<Boopler, "light" | "isConnected" | "battery" | "lowBatteryBlink" | "pressed">;
 
 const isRoom = (value: unknown): value is Room => rooms.some((room) => room === value);
 export const isColor = (value: unknown): value is Color =>

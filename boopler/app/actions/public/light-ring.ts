@@ -41,6 +41,27 @@ export const partMask = (quarters: number) =>
     ? `conic-gradient(black ${quarters * 25 - 1}%, transparent ${quarters * 25 + 2}% 97%, black)`
     : "none";
 
+/** How much of a light one sees so many degrees beside it. The plastic spreads each of them, but two dark ones between them stay dark. */
+const spread = (degrees: number) => Math.exp(-(degrees ** 2) / (2 * 9 ** 2));
+
+/**
+ * While he counts presses: every third of his lights around the whole ring, from the one at the bottom on, then the next one clockwise of each, then
+ * all of them. It's the same as `countedLights()` in `shared/puck-light.ts`, which the browser doesn't load.
+ */
+export const isCounted = (led: number, count: number) =>
+  (led - Math.floor(ledCount / 2) + ledCount) % 3 < count;
+export const countMask = (count: number) =>
+  count >= 3
+    ? "none"
+    : `conic-gradient(${Array.from({ length: 121 }, (_, n) => {
+        let level = 0;
+        for (let led = 0; led < ledCount; led += 1) {
+          let away = Math.abs(n * 3 - angleOf(led));
+          if (isCounted(led, count)) level += spread(Math.min(away, 360 - away));
+        }
+        return `rgb(0 0 0 / ${Math.min(1, level).toFixed(3)})`;
+      }).join(", ")})`;
+
 /**
  * The arc as a mask, over a picture in which the whole ring shines. Its head is at the top, or at the angle `--turn`. Turning it is all a
  * browser has to do for each frame.
