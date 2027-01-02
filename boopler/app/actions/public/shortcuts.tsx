@@ -3,6 +3,8 @@ import { css, Fragment, on, ref, type Handle } from "remix/component";
 import { moreContrast, type Styles } from "#remixcn/lib/styles.ts";
 import { button } from "#remixcn/ui/button.tsx";
 import { input } from "#remixcn/ui/input.tsx";
+import { radio, radioGroup } from "#remixcn/ui/radio-group.tsx";
+import { textarea } from "#remixcn/ui/textarea.tsx";
 import type { Texts } from "../../locales/en.ts";
 import {
   limits,
@@ -17,7 +19,7 @@ import {
 } from "../../state.ts";
 import { BinIcon, CheckIcon, FindIcon, PencilIcon, PlayIcon, PlusIcon } from "./icons.tsx";
 import { act } from "./live.ts";
-import { byFinger, inset, large, narrow, opens, rows, slim, surface } from "./looks.ts";
+import { byFinger, inset, large, narrow, opens, option, rows, slim, surface } from "./looks.ts";
 import { pageOf } from "./shared.tsx";
 import { Waiting, Wrong } from "./signs.tsx";
 import { Words } from "./words.tsx";
@@ -56,6 +58,13 @@ const styles = {
     "&[data-set]": { color: "var(--foreground)" },
     [narrow]: { gridRow: 2, gridColumn: 1 },
   }),
+  /** A prompt can be long. */
+  prompt: css({
+    display: "-webkit-box",
+    WebkitBoxOrient: "vertical",
+    WebkitLineClamp: 2,
+    overflow: "hidden",
+  }),
   buttons: css({
     display: "flex",
     alignItems: "center",
@@ -83,6 +92,13 @@ const styles = {
     },
   }),
   first: css({ marginRight: "auto" }),
+
+  /** Beside each other, so there's room for what belongs to the one that counts. */
+  whats: css({
+    marginTop: "0.2em",
+    gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+    [narrow]: { gridTemplateColumns: "minmax(0, 1fr)" },
+  }),
 
   search: css({
     position: "relative",
@@ -153,6 +169,13 @@ const styles = {
     "@media (forced-colors: active)": { appearance: "auto" },
   }),
   field: css({ display: "grid", gap: "0.4em" }),
+  /** It grows with its text, and then scrolls by itself. */
+  says: css({
+    fieldSizing: "content",
+    minHeight: "6.2em",
+    maxHeight: "min(14em, 34vh)",
+    scrollbarWidth: "thin",
+  }),
   label: css({ color: "var(--secondary-foreground)", fontSize: "0.95em" }),
 };
 
@@ -232,7 +255,10 @@ export function Shortcuts(handle: Handle<{ boopler: Boopler; onClose: () => void
             return (
               <li key={press} mix={styles.one}>
                 <span mix={styles.press}>{words.presses[press]}</span>
-                <span data-set={its ? "" : undefined} mix={styles.does}>
+                <span
+                  data-set={its ? "" : undefined}
+                  mix={[styles.does, its?.do === "ask" && styles.prompt]}
+                >
                   {its ? saysShortcut(its, text) : words.nothing}
                 </span>
                 <span mix={styles.buttons}>
@@ -297,6 +323,7 @@ function Change(handle: Handle<{ boopler: Boopler; press: Press; onClose: () => 
   let wanted = "";
   let choices: readonly Choice[] | undefined;
   let problem: string | undefined;
+  const focused = ref((node: HTMLElement) => node.focus());
 
   handle.queueTask(async () => {
     let answer = await act({ do: "find-choices", id: boopler.id });
@@ -420,7 +447,7 @@ function Change(handle: Handle<{ boopler: Boopler; press: Press; onClose: () => 
             />
           </div>
         )}
-        <fieldset aria-label={words.whats.home} mix={styles.things}>
+        <fieldset aria-label={words.whats.home.name} mix={styles.things}>
           {[...rooms]
             .toSorted(
               ([a, those], [b, others]) =>
@@ -503,26 +530,47 @@ function Change(handle: Handle<{ boopler: Boopler; press: Press; onClose: () => 
         ]}
       >
         <h2 mix={styles.title}>{words.presses[press]}</h2>
-        <Words
-          name={`${handle.id}-what`}
-          label={words.what}
-          now={what}
-          all={whats.map((one) => [one, words.whats[one]])}
-          isSmall
-          hasFocus
-          onPick={(value) => show(() => (what = value as What))}
-        />
+        <ul
+          aria-label={words.what}
+          mix={[
+            radioGroup(),
+            rows.list,
+            styles.whats,
+            on("change", (event) =>
+              show(() => (what = (event.target as HTMLInputElement).value as What)),
+            ),
+          ]}
+        >
+          {whats.map((one) => (
+            <li key={one} role="presentation" mix={rows.item}>
+              <label mix={option.row}>
+                <input
+                  type="radio"
+                  name={`${handle.id}-what`}
+                  value={one}
+                  checked={one === what}
+                  mix={[radio(), ...(one === what ? [focused] : [])]}
+                />
+                <b mix={option.name}>
+                  {words.whats[one].name}
+                  <small mix={option.line}>{words.whats[one].line}</small>
+                </b>
+              </label>
+            </li>
+          ))}
+        </ul>
         {what === "ask" ? (
           <label key="ask" mix={styles.field}>
             <span mix={styles.label}>{words.says}</span>
-            <input
-              type="text"
+            <textarea
+              rows={3}
               autoComplete="off"
               defaultValue={says}
               maxLength={limits.says}
               placeholder={words.saysSuch}
               mix={[
-                input(),
+                textarea(),
+                styles.says,
                 on("input", (event) => show(() => (says = event.currentTarget.value))),
               ]}
             />

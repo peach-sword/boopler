@@ -174,6 +174,35 @@ export const rows = {
   }),
 };
 
+/** One of several with a title and a line, in `rows.item`. Its radio is a visible one. */
+export const option = {
+  row: css(
+    mergeStyles(rowStyles, wholeRow, {
+      alignItems: "flex-start",
+      minHeight: 0,
+      padding: "0.95em 0",
+      "& > input": { marginTop: "0.05em" },
+      [narrow]: { minHeight: 0, padding: "0.9em 0" },
+    }),
+  ),
+  name: css({
+    marginRight: "auto",
+    fontSize: "1.05em",
+    fontWeight: 500,
+    letterSpacing: "-0.02em",
+  }),
+  line: css({
+    display: "block",
+    marginTop: "0.2em",
+    color: "var(--muted-foreground)",
+    fontSize: "0.95em",
+    fontWeight: 400,
+    letterSpacing: "-0.015em",
+    lineHeight: 1.4,
+    textWrap: "pretty",
+  }),
+};
+
 /** What something is, such as "Not yet". It's small, so nobody takes it for a button. */
 export const tag = css({
   color: "var(--muted-foreground)",

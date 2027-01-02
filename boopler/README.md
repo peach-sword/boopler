@@ -150,7 +150,8 @@ only says what was pressed, and hears whether it worked ([section 17 of the prot
 - **A scene or a script with a door in it can't be on a press,** at no level, and neither can one that he can't look into. By voice, he starts all of them
   from "Relaxed" on, but a cushion can press, too. He looks into it when somebody picks it, and again with each press, because people change them.
 - **"On or off" counts for everything on that press together.** If one of the lamps is on, all of them go off. Blinds count by themselves.
-- **"Ask your AI"** opens a conversation that begins with the sentence. Nobody can try that on the page, because only a press opens his microphone.
+- **"Fixed prompt"** opens a conversation that begins with the prompt, up to 1,000 characters. He doesn't read it out. He answers, or asks back if the prompt
+  says so, and it goes on like any other. Nobody can try that on the page, because only a press opens his microphone.
 
 - **By voice:** "When I press you twice, turn off the living room lights." He saves it, does nothing of it now, and repeats it in one sentence. If something is on that press
   already, he asks first. Before the small AI says what to save, it writes down when the user wants it and what it is. Without these two fields, a "turn off the
@@ -159,7 +160,10 @@ only says what was pressed, and hears whether it worked ([section 17 of the prot
 Measured on 2 January 2027 with `gpt-6-luna`, behind the live voice and as the only AI, in English and German: 543 of 544 tries were right, and nothing was ever switched by mistake. That's 34
 different wishes, 16 times each: 17 to save something, 6 that can't be on a press, 6 for right now, and replacing, taking off and asking what's on it. In the one wrong try, he said that
 he can't. With the real live voice, 6 of 6 spoken conversations were right. **Before you change these words, try all of them again.** With "machine" among what can't be on a press, he refused a
-coffee machine in 5 of 8 German tries.
+coffee machine in 5 of 8 German tries. Since "Fixed prompt" has its name, 152 of 152 tries were right: each of the 34 wishes four times, and a fixed prompt word for word 16 times.
+
+The prompts themselves, with the real live voice: in 3 of 3 tries he asked back first, went on with the answer, and read nothing out. **What he can't do is work with files on this
+computer.** "Review my PR with the skill in `~/dev/skills`" gets his question, and then "I can't access that".
 
 `program/shortcuts-check.ts` tries all of it with two Booplers and a made-up home.
 

@@ -499,7 +499,7 @@ export const limits = {
   name: 40,
   instructions: 2_000,
   item: 80,
-  says: 300,
+  says: 1_000,
   things: 20,
 } as const;
 

@@ -160,7 +160,14 @@ export const en = {
     tryAsk: "To try what he says, press him.",
     done: "Done.",
     what: "What should it do?",
-    whats: { home: "At home", add: "A list", ask: "Ask your AI" },
+    whats: {
+      home: { name: "At home", line: "Switches lamps, blinds and scenes." },
+      add: { name: "A list", line: "Puts the same thing on one of your lists each time." },
+      ask: {
+        name: "Fixed prompt",
+        line: "Sends your AI a prompt, without you having to say it out loud.",
+      },
+    },
     to: { on: "On", off: "Off", over: "On or off" },
     blindsTo: { on: "Up", off: "Down", over: "Up or down" },
     /** Behind the name of a lamp or a blind. */
@@ -174,8 +181,10 @@ export const en = {
     item: "What goes on it?",
     itemSuch: "Coffee",
     which: "On which list?",
-    says: "What do you want to ask?",
-    saysSuch: "What's on my calendar today?",
+    says: "What should your AI get?",
+    /** He can do that with every AI and without any connection. */
+    saysSuch:
+      "Help me with dinner. First ask me what's in the fridge, then suggest one quick dish.",
     noHome: "There's nothing yet that he can switch.",
     noList: "There's no list yet.",
     problems: {

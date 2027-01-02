@@ -9,6 +9,18 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
 const textOf = (value: unknown, most: number) =>
   typeof value === "string" ? value.trim().replaceAll(/\s+/g, " ").slice(0, most) : "";
+/** A prompt keeps its lines. */
+const promptOf = (value: unknown) =>
+  typeof value === "string"
+    ? value
+        .replaceAll(/\r\n?/g, "\n")
+        .replaceAll(/[^\S\n]+/g, " ")
+        .replaceAll(/ ?\n ?/g, "\n")
+        .replaceAll(/\n{3,}/g, "\n\n")
+        .trim()
+        .slice(0, limits.says)
+        .trim()
+    : "";
 /** They're made of an ID, a room and a name. */
 const longestId = 300;
 
@@ -27,7 +39,7 @@ function readThing(value: unknown): PressThing | undefined {
 export function readShortcut(value: unknown): Shortcut | undefined {
   if (!isRecord(value)) return undefined;
   if (value.do === "ask") {
-    let says = textOf(value.says, limits.says);
+    let says = promptOf(value.says);
     return says ? { do: "ask", says } : undefined;
   }
   if (value.do === "add" && isRecord(value.list)) {

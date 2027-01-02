@@ -1251,8 +1251,8 @@ Only if `session.ready` has `takesPresses: true`. An older companion would refus
 - Somebody who presses once while it waits for an answer wants to talk. The press still runs, and nobody shows its result.
 
 **`talk`.** Only a press opens the microphone, and this was one. So the client does it itself, like after a tap, with the number of the
-press. The companion then puts in what the person has written for it, such as "What's on my calendar today?", as if somebody had just said it.
-He answers aloud, hears what people say to it, and goes off as always.
+press. The companion then puts in the prompt that the person has written for it, such as "Help me with dinner. First ask me what's in the fridge.", as if
+somebody had just said it. He doesn't read it out. He answers aloud or asks back, hears what people say to it, and goes off as always.
 
 ```json
 { "type": "conversation.start", "generation": 2, "press": 1 }

@@ -18,7 +18,7 @@ import {
 } from "../../state.ts";
 import { CheckIcon, MoreIcon } from "./icons.tsx";
 import { act } from "./live.ts";
-import { heading, narrow, rows, rowStyles, sheet, unfolds, view, wholeRow } from "./looks.ts";
+import { heading, narrow, option, rows, sheet, unfolds, view } from "./looks.ts";
 import { Question } from "./question.tsx";
 import { pageOf } from "./shared.tsx";
 import { Words } from "./words.tsx";
@@ -28,31 +28,6 @@ const looks = ["computer", "light", "dark"] as const;
 const styles = {
   one: css({ display: "block", width: "auto", maxWidth: "44em", marginTop: "2.2em" }),
   levels: css({ marginTop: "0.2em" }),
-  level: css(
-    mergeStyles(rowStyles, wholeRow, {
-      alignItems: "flex-start",
-      minHeight: 0,
-      padding: "0.95em 0",
-      "& > input": { marginTop: "0.05em" },
-      [narrow]: { minHeight: 0, padding: "0.9em 0" },
-    }),
-  ),
-  levelName: css({
-    marginRight: "auto",
-    fontSize: "1.05em",
-    fontWeight: 500,
-    letterSpacing: "-0.02em",
-  }),
-  levelLine: css({
-    display: "block",
-    marginTop: "0.2em",
-    color: "var(--muted-foreground)",
-    fontSize: "0.95em",
-    fontWeight: 400,
-    letterSpacing: "-0.015em",
-    lineHeight: 1.4,
-    textWrap: "pretty",
-  }),
   /** Below the level that it's about. */
   sure: css({ padding: "0 0 1.1em 2.25em", [narrow]: { paddingLeft: 0 } }),
   end: css({
@@ -179,7 +154,7 @@ export function Settings(handle: Handle<{ language: Language; isOpen: boolean }>
               let { line, name } = words.carefulLevels[level];
               return (
                 <li key={level} mix={rows.item}>
-                  <label mix={styles.level}>
+                  <label mix={option.row}>
                     <input
                       type="radio"
                       name="how-careful"
@@ -187,9 +162,9 @@ export function Settings(handle: Handle<{ language: Language; isOpen: boolean }>
                       checked={level === settings.howCareful}
                       mix={radio()}
                     />
-                    <b mix={styles.levelName}>
+                    <b mix={option.name}>
                       {name}
-                      <small mix={styles.levelLine}>{line}</small>
+                      <small mix={option.line}>{line}</small>
                     </b>
                   </label>
                   {level === "without-asking" && isAsking && (

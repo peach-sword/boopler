@@ -1,4 +1,4 @@
-import { css, on, ref, type Handle } from "remix/component";
+import { css, on, type Handle } from "remix/component";
 
 import { radioGroup } from "#remixcn/ui/radio-group.tsx";
 import { byFinger, choice, narrow } from "./looks.ts";
@@ -49,16 +49,13 @@ export interface WordsProps {
   all: readonly (readonly [value: string, says: string])[];
   /** In a row with other things. */
   isSmall?: boolean;
-  /** It gets the focus when it comes. */
-  hasFocus?: boolean;
   onPick(value: string): void;
 }
 
 /** A row of words of which one counts. */
 export function Words(handle: Handle<WordsProps>) {
-  const focused = ref((node: HTMLElement) => node.focus());
   return () => {
-    let { all, hasFocus, isSmall, label, name, now, onPick } = handle.props;
+    let { all, isSmall, label, name, now, onPick } = handle.props;
     return (
       <div
         aria-label={label}
@@ -76,7 +73,7 @@ export function Words(handle: Handle<WordsProps>) {
               name={name}
               value={value}
               checked={value === now}
-              mix={[choice.input, ...(hasFocus && value === now ? [focused] : [])]}
+              mix={choice.input}
             />
             <span>{says}</span>
           </label>

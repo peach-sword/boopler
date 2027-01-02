@@ -109,6 +109,8 @@ const styles = {
     }),
   ),
   hint: css({
+    // In a narrow window, what's open reaches up to here.
+    "&[data-covered]": { [narrow]: { display: "none" } },
     position: "absolute",
     top: "1em",
     left: "50%",
@@ -356,7 +358,7 @@ export function Room(handle: Handle<{ boopler: Boopler; isOpen: boolean }>) {
           <Light />
         </div>
         {hint && (
-          <output mix={styles.hint}>
+          <output data-covered={isClosed ? undefined : ""} mix={styles.hint}>
             {hint.says}
             <button type="button" mix={[button({ variant: "secondary" }), opens(hint.at)]}>
               {hint.look}

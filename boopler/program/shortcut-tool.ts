@@ -46,7 +46,7 @@ const definition: ToolDefinition = {
   risk: "write",
   reversible: true,
   description:
-    'Saves what Boopler does later, when somebody presses him twice, three times, or long. Use it, and no other tool, whenever the user says what a press should do, such as "When I press you twice, turn off the lights" or "Wenn ich dich lange drücke, mach das Licht aus". Nothing of it happens now, so never switch anything and never put anything on a list for such a wish. One press always talks to the AI, and that can\'t be changed. It also says what is on a press now. Afterwards, repeat in one short sentence what is saved. It can hold things at home, or one thing for a list, or one question for the AI. Doors, locks, heating, ovens and washing machines can\'t be on a press.',
+    'Saves what Boopler does later, when somebody presses him twice, three times, or long. Use it, and no other tool, whenever the user says what a press should do, such as "When I press you twice, turn off the lights" or "Wenn ich dich lange drücke, mach das Licht aus". Nothing of it happens now, so never switch anything and never put anything on a list for such a wish. One press always talks to the AI, and that can\'t be changed. It also says what is on a press now. Afterwards, repeat in one short sentence what is saved. It can hold things at home, or one thing for a list, or one fixed prompt for the AI. Doors, locks, heating, ovens and washing machines can\'t be on a press.',
   parameters: {
     type: "object",
     properties: {
@@ -87,7 +87,7 @@ const definition: ToolDefinition = {
       },
       item: text("For a list, such as the shopping list: only the thing that goes on it"),
       ask: text(
-        "Only for something to talk about with each press, such as the weather: exactly what the user would say then",
+        "Only for something to talk about with each press, such as the weather, or a fixed prompt: exactly what the user would say then, and all of it",
       ),
       theirAnswer: {
         type: "string",
@@ -102,7 +102,7 @@ const definition: ToolDefinition = {
 
 /** For his AI, in English. */
 export function inWords(shortcut: Shortcut) {
-  if (shortcut.do === "ask") return `ask the AI "${shortcut.says}"`;
+  if (shortcut.do === "ask") return `send the AI the fixed prompt "${shortcut.says}"`;
   if (shortcut.do === "add") return `put "${shortcut.item}" on the list "${shortcut.list.name}"`;
   return shortcut.things
     .map(({ kind, name, to }) => {
@@ -136,7 +136,7 @@ async function shortcutFrom(
   });
   let kinds = [wishes.length > 0, Boolean(item), Boolean(ask)].filter(Boolean).length;
   if (kinds > 1)
-    return "Nothing is saved. A press can only hold things at home, or one thing for a list, or one question. Ask the user which one they want.";
+    return "Nothing is saved. A press can only hold things at home, or one thing for a list, or one fixed prompt. Ask the user which one they want.";
   if (ask)
     return readShortcut({ do: "ask", says: ask }) ?? "Nothing is saved, because ask is empty.";
   let { all, found } = await find(

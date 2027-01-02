@@ -311,7 +311,13 @@ const checks: Readonly<Record<string, () => Promise<void>>> = {
     one.client.dispose();
   },
   "a sentence of one's own opens a talk that begins with it": async () => {
-    await put(kitchen, "held", { do: "ask", says: "Will it rain today?" });
+    let says = "  Will it   rain today?\r\n\r\n\r\n\r\nAsk me where.  ";
+    await put(kitchen, "held", { do: "ask", says });
+    assert.deepEqual(
+      program.state().booplers.find(({ id }) => id === kitchen)!.shortcuts.held,
+      { do: "ask", says: "Will it rain today?\n\nAsk me where." },
+      "a prompt keeps its lines",
+    );
     let one = await boopler("Kitchen");
     await one.client.until(() => one.inUse().includes("held"), 2_000);
     void one.press("held");

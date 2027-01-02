@@ -133,7 +133,14 @@ export const de: Texts = {
     tryAsk: "Was er sagt, hörst du, wenn du ihn drückst.",
     done: "Erledigt.",
     what: "Was soll passieren?",
-    whats: { home: "Zu Hause", add: "Eine Liste", ask: "Deine KI fragen" },
+    whats: {
+      home: { name: "Zu Hause", line: "Schaltet Lampen, Jalousien und Szenen." },
+      add: { name: "Eine Liste", line: "Setzt jedes Mal dasselbe auf eine deiner Listen." },
+      ask: {
+        name: "Fester Prompt",
+        line: "Schickt deiner KI einen Prompt, ohne dass du ihn aussprechen musst.",
+      },
+    },
     to: { on: "An", off: "Aus", over: "An oder aus" },
     blindsTo: { on: "Hoch", off: "Runter", over: "Hoch oder runter" },
     does: { on: "an", off: "aus", over: "an oder aus" },
@@ -146,8 +153,9 @@ export const de: Texts = {
     item: "Was kommt darauf?",
     itemSuch: "Kaffee",
     which: "Auf welche Liste?",
-    says: "Was willst du fragen?",
-    saysSuch: "Was steht heute in meinem Kalender?",
+    says: "Was soll deine KI bekommen?",
+    saysSuch:
+      "Hilf mir beim Abendessen. Frag mich zuerst, was im Kühlschrank ist, und schlag mir dann etwas Schnelles vor.",
     noHome: "Noch ist nichts da, das er schalten kann.",
     noList: "Noch ist keine Liste da.",
     problems: {
