@@ -55,6 +55,7 @@ import {
   type Voices,
 } from "../app/state.ts";
 import { openBooplers } from "./booplers.ts";
+import { readAction } from "./actions.ts";
 import { ensureCertificate } from "./certificates.ts";
 import { openHearing } from "./hearing.ts";
 import { openKeys } from "./keys.ts";
@@ -991,14 +992,14 @@ export async function openProgram(options: ProgramOptions) {
       // Finding a service can take 10 seconds, and people can stop it meanwhile. So nobody waits for it.
       case "connect":
         connectingWhat = action.service ?? "anything";
-        void connections.act(action);
+        void connections.act(action).catch((error: unknown) => failed(action.do, error));
         return done;
       case "stop-connecting":
       case "show-code":
       case "change-connection":
       case "change-item":
       case "look-at-items":
-        void connections.act(action);
+        void connections.act(action).catch((error: unknown) => failed(action.do, error));
         return done;
       case "disconnect": {
         let one = connections.connections().find(({ id }) => id === action.id);
@@ -1040,11 +1041,15 @@ export async function openProgram(options: ProgramOptions) {
       }
       return connections.finish(url);
     },
-    do: (action: Action): Promise<Answer> =>
+    /** `given` comes from outside, so it can be anything. */
+    async do(given: Action): Promise<Answer> {
+      let action = readAction(given);
+      if (!action) return refused("failed");
       // A lamp can take a while to answer, and nothing else waits for it.
-      (atOnce.has(action.do) ? act(action) : inTurn(() => act(action))).catch((error: unknown) =>
-        failed(action.do, error),
-      ),
+      return (atOnce.has(action.do) ? act(action) : inTurn(() => act(action))).catch(
+        (error: unknown) => failed(action.do, error),
+      );
+    },
     /** Somebody gives him a picture of their own. It can take a moment, and nothing else waits for it. */
     async takePicture(id: string, photo: Uint8Array): Promise<Answer> {
       let isHere = () => booplers.list().some((one) => one.id === id);

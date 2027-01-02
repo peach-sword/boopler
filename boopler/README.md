@@ -38,6 +38,7 @@ tools for some of them. All of it is made up.
 | Path                       | What it does                                                                         |
 | -------------------------- | ------------------------------------------------------------------------------------ |
 | `main.ts`                  | The start command                                                                    |
+| `program/actions.ts`       | Lets in only what the page could really have sent                                    |
 | `program/program.ts`       | Puts everything together, and does what people ask for on the page                   |
 | `program/booplers.ts`      | The list of Booplers: name, room, colors, and what each one does right now           |
 | `program/watched.ts`       | A thin layer around the voice that tells what every ring shows                       |

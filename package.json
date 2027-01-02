@@ -36,6 +36,7 @@
     "official-streaming-check": "bun run folder-helper && bun companion/official/streaming-check.ts",
     "official-filter-check": "bun companion/official/filter-check.ts",
     "said-check": "bun boopler/program/said-check.ts",
+    "actions-check": "cd boopler && bun install --frozen-lockfile && bun program/actions-check.ts",
     "shortcuts-check": "cd boopler && bun install --frozen-lockfile && bun program/shortcuts-check.ts",
     "voices-check": "bun boopler/program/voices-check.ts",
     "conversation-check": "bun shared/v3-check.ts",
@@ -47,7 +48,7 @@
     "updates-check": "bun shared/updates/check.ts",
     "alone-check": "bun shared/alone/check.ts",
     "handover-check": "bun shared/alone/handover-check.ts",
-    "checks:offline": "bun run conversation-check && bun run usage-check && bun run memory-check && bun run calendar-check && bun run calendar-bound-check && bun run google-calendar-check && bun run desktop-tools-check && bun run tool-hub-check && bun run mcp-transport-check && bun run mcp-import-check && bun run connector-check && bun run official-streaming-check && bun run official-filter-check && bun run said-check && bun run shortcuts-check && bun run voices-check && bun run computer-voice-check && bun run text-ais-check && bun run models-check && bun run updates-check && bun run alone-check && bun run handover-check && bun run connections-check"
+    "checks:offline": "bun run conversation-check && bun run usage-check && bun run memory-check && bun run calendar-check && bun run calendar-bound-check && bun run google-calendar-check && bun run desktop-tools-check && bun run tool-hub-check && bun run mcp-transport-check && bun run mcp-import-check && bun run connector-check && bun run official-streaming-check && bun run official-filter-check && bun run said-check && bun run actions-check && bun run shortcuts-check && bun run voices-check && bun run computer-voice-check && bun run text-ais-check && bun run models-check && bun run updates-check && bun run alone-check && bun run handover-check && bun run connections-check"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.25.0",
