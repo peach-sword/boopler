@@ -13,6 +13,7 @@ import {
   invalidState,
   mergeStyles,
   transition,
+  type Styles,
 } from "#remixcn/lib/styles.ts";
 
 /**
@@ -37,6 +38,27 @@ export type InputType =
 
 const space = (steps: number) => `calc(var(--spacing) * ${steps})`;
 
+/**
+ * Ours, also for Textarea: a soft surface with a thin line around it, and the text as large as everywhere. A finger gets 44 pixels, and with
+ * smaller letters, an iPhone would zoom in.
+ */
+export const softField: Styles = {
+  padding: "0.55em 0.9em",
+  border: 0,
+  borderRadius: "0.85em",
+  backgroundColor: "var(--soft-sm)",
+  boxShadow: "inset 0 0 0 1px var(--soft-edge)",
+  '&[aria-invalid="true"]': { boxShadow: "inset 0 0 0 1.5px var(--destructive)" },
+  "&:focus-visible": { outlineOffset: "-1px" },
+  // Weaker than what somebody has typed in, but one can still read it.
+  "&::placeholder": {
+    color: "color-mix(in oklab, var(--foreground) 62%, transparent)",
+    opacity: 1,
+  },
+  "@media (forced-colors: active)": { border: "1px solid" },
+  "@media (pointer: coarse)": { minHeight: "44px", fontSize: "max(16px, 1em)" },
+};
+
 // The control's colors read the theme, and light-dark() tints the dark scheme as shadcn's dark: classes do.
 const inputRule = css(
   mergeStyles(
@@ -45,16 +67,9 @@ const inputRule = css(
       width: "100%",
       minWidth: 0,
       margin: 0,
-      // Ours: a tray in the sheet, with a thin line around it, and the text as large as everywhere.
-      padding: "0.55em 0.9em",
       // These two start at the top edge instead: a file's button and name, and a color's swatch.
       '&:where([type="file"])': { paddingBlockStart: space(1) },
       '&:where([type="color"])': { paddingBlock: space(1) },
-      border: 0,
-      borderRadius: "0.8em",
-      backgroundColor: "var(--muted)",
-      boxShadow: "inset 0 0 0 1px var(--border)",
-      "@media (forced-colors: active)": { border: "1px solid" },
       "&::file-selector-button": {
         display: "inline-flex",
         height: space(6),
@@ -70,11 +85,12 @@ const inputRule = css(
       },
       "&:focus-visible": { borderColor: "var(--ring)" },
     },
-    transition("color", "background-color", "border-color"),
+    transition("color", "background-color", "box-shadow"),
     invalidState,
     disabledField,
     buttonGroupItem,
     fieldItem,
+    softField,
   ),
 );
 

@@ -26,6 +26,36 @@ export const StopIcon = icon(
 );
 export const MoreIcon = icon(<path d="M7 10l5 5 5-5" />);
 
+// What a button does. Each one stands beside a word.
+export const BinIcon = icon(
+  <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12a1.5 1.5 0 0 0 1.5 1.4h6.4a1.5 1.5 0 0 0 1.5-1.4l.8-12M10.2 11v5.5M13.8 11v5.5" />,
+);
+export const CheckIcon = icon(<path d="M5 12.5l4.5 4.5L19 7.5" />);
+export const PlugIcon = icon(
+  <path d="M12 21v-4M9 8V3.5M15 8V3.5M17.5 8v4.5A4.5 4.5 0 0 1 13 17h-2a4.5 4.5 0 0 1-4.5-4.5V8z" />,
+);
+export const UnplugIcon = icon(
+  <path d="M4 4l16 16M12 21v-4M9 5.5v-2M15 8V3.5M10.5 8h7v4.5c0 .9-.3 1.7-.7 2.4M13.8 17H11a4.5 4.5 0 0 1-4.5-4.5V8" />,
+);
+export const AgainIcon = icon(<path d="M19.5 12a7.5 7.5 0 1 1-2.4-5.5M19.5 3.5v4h-4" />);
+export const GetIcon = icon(<path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14" />);
+/** To another page, in the browser. */
+export const OutIcon = icon(<path d="M8.5 15.5l8-8M10 7h7v7" />);
+export const LeaveIcon = icon(
+  <path d="M10.5 4.5H6A1.5 1.5 0 0 0 4.5 6v12A1.5 1.5 0 0 0 6 19.5h4.5M15 8l4 4-4 4M19 12H9.5" />,
+);
+/** One instead of another. */
+export const SwapIcon = icon(
+  <path d="M5 8.5h13M14.5 5l3.5 3.5L14.5 12M19 15.5H6M9.5 12L6 15.5 9.5 19" />,
+);
+export const NextIcon = icon(<path d="M5 12h13M13 7l5 5-5 5" />);
+export const FindIcon = icon(
+  <Fragment>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="M16 16l4 4" />
+  </Fragment>,
+);
+
 /** Battery outline with proportional fill, or a bolt while charging. */
 export function BatteryIcon(
   handle: Handle<{ percent?: number | undefined; isCharging?: boolean | undefined }>,

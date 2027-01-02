@@ -13,13 +13,27 @@ import {
   type SignInAi,
 } from "../../state.ts";
 import { Hearing } from "./hearing.tsx";
+import { BinIcon, CheckIcon, LeaveIcon, NextIcon, OutIcon, SwapIcon } from "./icons.tsx";
 import { act } from "./live.ts";
 import { LocalChoice, problemText } from "./local-ai.tsx";
 import { OtherChoice } from "./other-ai.tsx";
-import { columns, heading, narrow, rows, rowStyles, sheet, view, warning } from "./looks.ts";
+import {
+  columns,
+  heading,
+  tag,
+  narrow,
+  rows,
+  rowStyles,
+  sheet,
+  slim,
+  view,
+  warning,
+  wholeRow,
+} from "./looks.ts";
 import { AbovePlate, belowPlate, Plate, plate, plateTray, TrayOpener, TrayRow } from "./plate.tsx";
 import { troubleText } from "./room.tsx";
 import { doesntTrain, isGoogle, pageOf, trainingPages } from "./shared.tsx";
+import { Waiting, Wrong } from "./signs.tsx";
 import { Voices } from "./voices.tsx";
 
 /** Where people get a key, and where they switch on the credit that pays for it. */
@@ -43,26 +57,22 @@ const styles = {
   // Its line below the name needs the height in a narrow window, too.
   ai: css(
     mergeStyles(rowStyles, {
-      "&:has(:enabled)": { cursor: "pointer" },
-      [narrow]: { minHeight: "4.4em" },
+      minHeight: "4.1em",
+      "&:has(:enabled)": wholeRow,
+      [narrow]: { minHeight: "4.1em" },
     }),
   ),
-  /** Below the name of its AI, not below the radio. */
   below: css({
     display: "grid",
     gridTemplateColumns: "minmax(0, 1fr)",
-    justifyItems: "start",
-    gap: "0.7em",
-    paddingLeft: "2.25em",
-    paddingBottom: "1.4em",
+    gap: "0.9em",
+    paddingBottom: "1.2em",
     color: "var(--secondary-foreground)",
   }),
-  /** Buttons without a plate begin where the texts do. */
-  links: css({
+  buttons: css({
     display: "flex",
     flexWrap: "wrap",
-    gap: "0 1em",
-    margin: "0 0 -0.4em -0.4em",
+    gap: "0.6em",
     "&:empty": { display: "none" },
   }),
   /** Each one with its number, what there is to do, and the button for it. */
@@ -79,13 +89,16 @@ const styles = {
     },
     "& > li:first-child": { paddingTop: 0 },
     "& > li:last-child": { paddingBottom: 0 },
-    "& > li + li": { borderTop: "1px solid var(--border)" },
     "& > li::before": {
       content: "counter(step)",
       color: "var(--muted-foreground)",
       fontSize: "1.2em",
       fontWeight: 300,
       fontVariantNumeric: "tabular-nums",
+    },
+    [slim]: {
+      "& > li": { gridTemplateColumns: "1em minmax(0, 1fr)" },
+      "& > li > a": { gridColumn: 2, justifySelf: "end", marginTop: "0.6em" },
     },
   }),
   step: css({ color: "var(--foreground)", textAlign: "start" }),
@@ -97,6 +110,7 @@ const styles = {
     gap: "0.6em",
     marginTop: "0.6em",
     "& > small": { gridColumn: "1 / -1", fontSize: "0.96em", color: "var(--muted-foreground)" },
+    [slim]: { gridTemplateColumns: "minmax(0, 1fr)", "& > button": { justifySelf: "end" } },
   }),
   /** Large and light, as everything that he says. */
   hello: css({
@@ -113,9 +127,7 @@ const styles = {
     },
   }),
   fact: css({
-    margin: "1.7em 0 3em",
-    paddingTop: "1.1em",
-    borderTop: "1px solid var(--border)",
+    margin: "1.1em 0 3em",
     "& > b": { fontSize: "1.5em", fontWeight: 300, letterSpacing: "-0.03em" },
     "& > button": { marginTop: "0.9em" },
   }),
@@ -132,8 +144,9 @@ const link = (href: string, label: RemixNode) => (
     {label}
   </a>
 );
-const linkButton = (label: string, onClick: () => void) => (
-  <button type="button" mix={[button({ variant: "link" }), on("click", onClick)]}>
+const secondButton = (label: string, onClick: () => void, icon?: RemixNode) => (
+  <button key={label} type="button" mix={[button({ variant: "secondary" }), on("click", onClick)]}>
+    {icon}
     {label}
   </button>
 );
@@ -208,11 +221,13 @@ export function RunsOn(handle: Handle<{ isOpen: boolean }>) {
 
   /** The button on a plate. */
   const take = (
+    icon: RemixNode,
     label: string,
     onClick: () => void,
     variant: "default" | "secondary" = "secondary",
   ) => (
     <button type="button" disabled={isBusy} mix={[button({ variant }), on("click", onClick)]}>
+      {icon}
       {label}
     </button>
   );
@@ -251,8 +266,8 @@ export function RunsOn(handle: Handle<{ isOpen: boolean }>) {
     // Its row says that already.
     let isSaid = isElsewhere && refusal === "elsewhere";
     let why = refusal && !isSaid && text.refusals[refusal];
-    /** What somebody can also do, below the tray. */
-    let links = (...all: RemixNode[]) => <div mix={styles.links}>{all.filter(Boolean)}</div>;
+    /** What somebody can also do, below the plate. */
+    let buttons = (...all: RemixNode[]) => <div mix={styles.buttons}>{all.filter(Boolean)}</div>;
 
     /** One button. The rest happens on the page of OpenAI or of OpenRouter. */
     let signInTo = (ai: SignInAi) => {
@@ -267,6 +282,7 @@ export function RunsOn(handle: Handle<{ isOpen: boolean }>) {
           disabled={isBusy}
           mix={[button(variant ? { variant } : {}), on("click", () => signIn(ai))]}
         >
+          <NextIcon />
           {isChatGpt ? words.withChatGpt : words.other.signIn}
         </button>
       );
@@ -285,6 +301,7 @@ export function RunsOn(handle: Handle<{ isOpen: boolean }>) {
                   rel="noreferrer"
                   mix={button({ variant: "secondary" })}
                 >
+                  <OutIcon />
                   {words.openAgain}
                 </a>
               </Plate>
@@ -309,12 +326,12 @@ export function RunsOn(handle: Handle<{ isOpen: boolean }>) {
               </ul>
             )}
           </div>
-          {links(
+          {buttons(
             isChatGpt &&
               runsOn.wasSignedIn &&
               !isWaiting &&
-              linkButton(words.otherAccount, () => signIn(ai, true)),
-            (!isOver || isWaiting) && linkButton(words.stop, stop),
+              secondButton(words.otherAccount, () => signIn(ai, true), <SwapIcon />),
+            (!isOver || isWaiting) && secondButton(words.stop, stop),
           )}
         </div>
       );
@@ -333,6 +350,7 @@ export function RunsOn(handle: Handle<{ isOpen: boolean }>) {
           aria-label={`${words.open}: ${name}`}
           mix={button({ variant: "secondary" })}
         >
+          <OutIcon />
           {words.open}
         </a>
       </li>
@@ -340,7 +358,7 @@ export function RunsOn(handle: Handle<{ isOpen: boolean }>) {
     let keyFor = (ai: Ai, { credit, key }: { credit?: string; key: string }) => (
       <div mix={styles.below}>
         <div mix={plateTray}>
-          <AbovePlate wrong={why}>{words.steps(credit ? 3 : 2)}</AbovePlate>
+          <AbovePlate>{words.steps(credit ? 3 : 2)}</AbovePlate>
           <form
             mix={[
               plate,
@@ -366,21 +384,26 @@ export function RunsOn(handle: Handle<{ isOpen: boolean }>) {
                     autoComplete="off"
                     spellcheck={false}
                     required
+                    aria-invalid={why ? "true" : undefined}
+                    aria-describedby={`${handle.id}-key-line`}
                     mix={[
                       input(),
                       ref((node: HTMLInputElement) => node.focus({ preventScroll: true })),
                     ]}
                   />
                   <button type="submit" disabled={isBusy} mix={button()}>
+                    {isBusy ? <Waiting /> : <CheckIcon />}
                     {isBusy ? words.checking : words.save}
                   </button>
-                  <small>{words.stays}</small>
+                  <small id={`${handle.id}-key-line`} role={why ? "alert" : undefined}>
+                    {why ? <Wrong>{why}</Wrong> : words.stays}
+                  </small>
                 </div>
               </li>
             </ol>
           </form>
         </div>
-        {links(linkButton(words.stop, stop))}
+        {buttons(secondButton(words.stop, stop))}
       </div>
     );
 
@@ -395,7 +418,7 @@ export function RunsOn(handle: Handle<{ isOpen: boolean }>) {
               refused={why}
               run={(action) => void run(action)}
             />
-            {links((asked === "local" || local.getting) && linkButton(words.stop, stop))}
+            {buttons((asked === "local" || local.getting) && secondButton(words.stop, stop))}
           </div>
         );
       let pages = keyPages[ai];
@@ -420,7 +443,7 @@ export function RunsOn(handle: Handle<{ isOpen: boolean }>) {
             quiet={quiet}
             says={says}
           >
-            {take(words.local.other, () => ask("local"))}
+            {take(<SwapIcon />, words.local.other, () => ask("local"))}
           </Plate>
         );
       }
@@ -433,8 +456,13 @@ export function RunsOn(handle: Handle<{ isOpen: boolean }>) {
             says={says}
           >
             {isElsewhere
-              ? take(text.links.atHome, () => void run({ do: "know-network" }), "default")
-              : take(words.other.otherModel, askByHand)}
+              ? take(
+                  <CheckIcon />,
+                  text.links.atHome,
+                  () => void run({ do: "know-network" }),
+                  "default",
+                )
+              : take(<SwapIcon />, words.other.otherModel, askByHand)}
           </Plate>
         );
       let isChatGpt = ai === "chatgpt";
@@ -445,7 +473,9 @@ export function RunsOn(handle: Handle<{ isOpen: boolean }>) {
           quiet={isChatGpt ? words.yourAccount : words.inKeyring}
           says={says}
         >
-          {take(isChatGpt ? words.signOut : words.remove, takeAway)}
+          {isChatGpt
+            ? take(<LeaveIcon />, words.signOut, takeAway)
+            : take(<BinIcon />, words.remove, takeAway)}
         </Plate>
       );
     };
@@ -482,11 +512,11 @@ export function RunsOn(handle: Handle<{ isOpen: boolean }>) {
               </ul>
             )}
           </div>
-          {links(
+          {buttons(
             ai === "local" &&
               local.used?.kind === "own" &&
-              linkButton(words.local.delete, takeAway),
-            ai === "otherKey" && linkButton(words.remove, takeAway),
+              secondButton(words.local.delete, takeAway, <BinIcon />),
+            ai === "otherKey" && secondButton(words.remove, takeAway, <BinIcon />),
           )}
         </div>
       );
@@ -531,7 +561,7 @@ export function RunsOn(handle: Handle<{ isOpen: boolean }>) {
                 if (isUsed && ai === "local" && has(ai))
                   line = words.local[isUnsure ? "unsure" : "stays"];
                 return (
-                  <li key={ai} data-on={isWorking ? "" : undefined} mix={rows.item}>
+                  <li key={ai} data-off={isWorking ? undefined : ""} mix={rows.item}>
                     <label mix={styles.ai}>
                       <input
                         type="radio"
@@ -545,7 +575,7 @@ export function RunsOn(handle: Handle<{ isOpen: boolean }>) {
                         {name}
                         <small mix={rows.line}>{line}</small>
                       </b>
-                      {!isWorking && <small>{text.notYet}</small>}
+                      {!isWorking && <small mix={tag}>{text.notYet}</small>}
                     </label>
                     {isOpen(ai) && setUp(ai)}
                     {isUsed && !isOpen(ai) && ai !== "practice" && inUse(ai)}
@@ -555,7 +585,7 @@ export function RunsOn(handle: Handle<{ isOpen: boolean }>) {
             </ul>
           </div>
           <p role="alert" mix={warning}>
-            {!isSettingUp && why}
+            {!isSettingUp && why && <Wrong>{why}</Wrong>}
           </p>
         </div>
         <div>

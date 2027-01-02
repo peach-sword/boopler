@@ -9,6 +9,7 @@ import { act } from "./live.ts";
 import { arrives, rows } from "./looks.ts";
 import { TrayOpener } from "./plate.tsx";
 import { pageOf } from "./shared.tsx";
+import { Wrong } from "./signs.tsx";
 
 const styles = {
   all: css({ ...arrives, padding: "0.3em 0 0.95em" }),
@@ -28,7 +29,6 @@ const styles = {
     "& b": { color: "var(--foreground)", overflowWrap: "anywhere" },
   }),
   about: css({ marginTop: "0.6em", color: "var(--muted-foreground)", fontSize: "0.96em" }),
-  wrong: css({ color: "var(--destructive)", "&:empty": { display: "none" } }),
 };
 
 const nameOf = (voice: string) => voice.charAt(0).toUpperCase() + voice.slice(1);
@@ -148,9 +148,7 @@ export function Voices(handle: Handle<VoicesState>) {
                 );
               })}
             </div>
-            <p role="alert" mix={styles.wrong}>
-              {isWrong && words.wrong}
-            </p>
+            <p role="alert">{isWrong && <Wrong>{words.wrong}</Wrong>}</p>
             <p mix={styles.about}>{words.line}</p>
           </li>
         )}

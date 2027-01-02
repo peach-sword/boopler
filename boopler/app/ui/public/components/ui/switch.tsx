@@ -91,6 +91,11 @@ function trackRule(size: SwitchSize) {
           "&, &:focus-visible": { borderColor: "CanvasText" },
           "&:checked": { borderColor: "Highlight" },
         },
+        // Ours: so a finger gets 44 pixels, see `pressArea`.
+        "@media (pointer: coarse)": {
+          "--press-block-start": "-11px",
+          "--press-block-end": "-11px",
+        },
       },
     ),
   );

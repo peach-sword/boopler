@@ -1,8 +1,8 @@
 import { css, Fragment, on, ref, type Handle } from "remix/component";
 
+import { moreContrast, type Styles } from "#remixcn/lib/styles.ts";
 import { button } from "#remixcn/ui/button.tsx";
 import { input } from "#remixcn/ui/input.tsx";
-import { radioGroup } from "#remixcn/ui/radio-group.tsx";
 import type { Texts } from "../../locales/en.ts";
 import {
   limits,
@@ -15,29 +15,38 @@ import {
   type PressTo,
   type Shortcut,
 } from "../../state.ts";
+import { BinIcon, CheckIcon, FindIcon, PencilIcon, PlayIcon, PlusIcon } from "./icons.tsx";
 import { act } from "./live.ts";
-import { choice, large, narrow, opens, tray, unseen } from "./looks.ts";
+import { byFinger, inset, large, narrow, opens, rows, slim, surface } from "./looks.ts";
 import { pageOf } from "./shared.tsx";
+import { Waiting, Wrong } from "./signs.tsx";
+import { Words } from "./words.tsx";
 
 /** With more than that, people type a part of the name. */
 const manyChoices = 10;
 /** So many of them fit into a row. */
 const namedThings = 3;
 
+/** On a phone, two or three buttons only fit beside each other without their icons. */
+const onlyWords: Styles = {
+  "& svg": { display: "none" },
+  "& > button": { paddingInline: "0.8em" },
+};
+
 const styles = {
   all: css({ display: "grid", gap: "0.9em", width: "100%", padding: "0.5em 0.6em 0.3em" }),
   title: css({ fontSize: "1.9em", ...large, lineHeight: 1.15 }),
   once: css({ marginTop: "0.35em", color: "var(--secondary-foreground)" }),
-  list: css({ borderBottom: "1px solid light-dark(rgb(0 0 0 / 0.12), rgb(255 255 255 / 0.14))" }),
+  list: css({ marginTop: "0.2em" }),
   one: css({
+    ...surface,
     display: "grid",
     gridTemplateColumns: "8em minmax(0, 1fr) auto",
     alignItems: "center",
     gap: "0 1em",
-    minHeight: "3.3em",
-    padding: "0.35em 0",
-    borderTop: "1px solid light-dark(rgb(0 0 0 / 0.12), rgb(255 255 255 / 0.14))",
-    [narrow]: { gridTemplateColumns: "minmax(0, 1fr) auto", padding: "0.55em 0" },
+    minHeight: "3.9em",
+    padding: `0.6em ${inset}`,
+    [narrow]: { gridTemplateColumns: "minmax(0, 1fr) auto" },
   }),
   press: css({ fontWeight: 500 }),
   does: css({
@@ -45,40 +54,55 @@ const styles = {
     textWrap: "pretty",
     color: "var(--secondary-foreground)",
     "&[data-set]": { color: "var(--foreground)" },
-    [narrow]: { gridRow: 2, gridColumn: "1 / 3" },
+    [narrow]: { gridRow: 2, gridColumn: 1 },
   }),
   buttons: css({
     display: "flex",
     alignItems: "center",
-    gap: "1em",
+    gap: "0.5em",
+    [narrow]: { gridRow: "1 / 3", gridColumn: 2 },
+    [slim]: {
+      gridRow: 3,
+      gridColumn: "1 / -1",
+      flexWrap: "wrap",
+      marginTop: "0.6em",
+      ...onlyWords,
+    },
   }),
   result: css({ minHeight: "1.3em", color: "var(--secondary-foreground)" }),
-  end: css({ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "1em" }),
+  end: css({
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: "0.6em",
+    [slim]: {
+      ...onlyWords,
+      gap: "0.4em",
+      // Three of them are as wide as the row.
+      "& > button:not(:only-of-type)": { flex: "1 1 auto", paddingInline: "0.5em" },
+    },
+  }),
   first: css({ marginRight: "auto" }),
 
-  words: css({
-    display: "inline-flex",
-    flexWrap: "wrap",
-    justifySelf: "start",
-    width: "auto",
-    padding: "0.22em",
-    borderRadius: "1.1em",
-    ...tray,
+  search: css({
+    position: "relative",
+    "& > svg": {
+      position: "absolute",
+      top: "calc(50% - 0.65em)",
+      left: "0.8em",
+      width: "1.3em",
+      height: "1.3em",
+      color: "var(--muted-foreground)",
+      pointerEvents: "none",
+    },
   }),
-  word: css({
-    ...choice.around,
-    ...choice.plate,
-    padding: "0.45em 1em 0.5em",
-    borderRadius: "0.9em",
-    color: "var(--secondary-foreground)",
-    [narrow]: { padding: "0.5em 0.65em 0.55em" },
-  }),
+  searchField: css({ paddingLeft: "2.7em" }),
   /** It scrolls by itself, so the buttons below it stay where they are. */
   things: css({
     display: "grid",
     gap: "0.15em",
     gridAutoRows: "max-content",
-    maxHeight: "min(19em, 38vh)",
+    maxHeight: "min(19em, 34vh)",
     margin: "0 -0.4em",
     padding: "0 0.4em",
     overflow: "hidden auto",
@@ -99,7 +123,34 @@ const styles = {
     gap: "0.7em",
     minHeight: "2.4em",
     cursor: "pointer",
-    "& > input": { width: "1.15em", height: "1.15em", margin: 0, accentColor: "var(--foreground)" },
+    [byFinger]: { minHeight: "44px" },
+  }),
+  check: css({
+    appearance: "none",
+    position: "relative",
+    flex: "none",
+    width: "1.4em",
+    height: "1.4em",
+    margin: 0,
+    borderRadius: "0.45em",
+    backgroundColor: "var(--soft-sm)",
+    boxShadow: "inset 0 0 0 1px color-mix(in oklab, var(--foreground) 34%, transparent)",
+    cursor: "inherit",
+    transition: "background-color 140ms ease, box-shadow 140ms ease",
+    ...moreContrast({ boxShadow: "inset 0 0 0 1px var(--soft-edge)" }),
+    "&:checked": { backgroundColor: "var(--foreground)", boxShadow: "none" },
+    "&:checked::after": {
+      content: '""',
+      position: "absolute",
+      top: "0.26em",
+      left: "0.5em",
+      width: "0.32em",
+      height: "0.62em",
+      borderRight: "2px solid var(--background)",
+      borderBottom: "2px solid var(--background)",
+      rotate: "42deg",
+    },
+    "@media (forced-colors: active)": { appearance: "auto" },
   }),
   field: css({ display: "grid", gap: "0.4em" }),
   label: css({ color: "var(--secondary-foreground)", fontSize: "0.95em" }),
@@ -133,10 +184,10 @@ function saysProblem(answer: Answer, { refusals, shortcuts: words }: Texts) {
 export function Shortcuts(handle: Handle<{ boopler: Boopler; onClose: () => void }>) {
   let changing: Press | undefined;
   /** What came of trying one out. */
-  let tried: { press: Press; says: string } | undefined;
+  let tried: { press: Press; says: string; isGoing?: boolean } | undefined;
 
   async function tryIt(press: Press) {
-    tried = { press, says: pageOf(handle).text.him.connecting };
+    tried = { press, says: pageOf(handle).text.him.connecting, isGoing: true };
     void handle.update();
     let answer = await act({ do: "try-shortcut", id: handle.props.boopler.id, press });
     if (handle.signal.aborted) return;
@@ -174,9 +225,10 @@ export function Shortcuts(handle: Handle<{ boopler: Boopler; onClose: () => void
           </h2>
           <p mix={styles.once}>{words.once}</p>
         </div>
-        <ul mix={styles.list}>
+        <ul mix={[rows.list, styles.list]}>
           {presses.map((press) => {
             let its = boopler.shortcuts[press];
+            let isGoing = tried?.press === press && tried.isGoing === true;
             return (
               <li key={press} mix={styles.one}>
                 <span mix={styles.press}>{words.presses[press]}</span>
@@ -188,16 +240,22 @@ export function Shortcuts(handle: Handle<{ boopler: Boopler; onClose: () => void
                     <button
                       type="button"
                       aria-label={`${words.tryIt}: ${words.presses[press]}`}
-                      mix={[button({ variant: "link" }), on("click", () => void tryIt(press))]}
+                      disabled={isGoing}
+                      mix={[
+                        button({ variant: "secondary", focusableWhenDisabled: true }),
+                        on("click", () => void tryIt(press)),
+                      ]}
                     >
+                      {isGoing ? <Waiting /> : <PlayIcon />}
                       {words.tryIt}
                     </button>
                   )}
                   <button
                     type="button"
                     aria-label={`${its ? words.change : words.choose}: ${words.presses[press]}`}
-                    mix={[button({ variant: "link" }), on("click", () => change(press))]}
+                    mix={[button({ variant: "secondary" }), on("click", () => change(press))]}
                   >
+                    {its ? <PencilIcon /> : <PlusIcon />}
                     {its ? words.change : words.choose}
                   </button>
                 </span>
@@ -212,6 +270,7 @@ export function Shortcuts(handle: Handle<{ boopler: Boopler; onClose: () => void
               : Object.values(boopler.shortcuts).some((one) => one.do === "ask") && words.tryAsk}
           </output>
           <button type="button" mix={[button(), on("click", onClose)]}>
+            <CheckIcon />
             {text.him.done}
           </button>
         </div>
@@ -303,34 +362,25 @@ function Change(handle: Handle<{ boopler: Boopler; press: Press; onClose: () => 
           <input
             type="checkbox"
             checked={its !== undefined}
-            mix={on("change", (event) => void pick(one, event.currentTarget.checked))}
+            mix={[
+              styles.check,
+              on("change", (event) => void pick(one, event.currentTarget.checked)),
+            ]}
           />
           <span>{one.name}</span>
         </label>
         {its && one.kind !== "scene" && (
-          <div
-            aria-label={one.name}
-            mix={[
-              radioGroup(),
-              styles.words,
-              on("change", (event) =>
-                turn(one.id, (event.target as HTMLInputElement).value as PressTo),
-              ),
-            ]}
-          >
-            {(["on", "off", "over"] as const).map((to) => (
-              <label key={to} mix={styles.word}>
-                <input
-                  type="radio"
-                  name={`${handle.id}-${one.id}`}
-                  value={to}
-                  checked={its.to === to}
-                  mix={choice.input}
-                />
-                <span>{words[isUpAndDown(one) ? "blindsTo" : "to"][to]}</span>
-              </label>
-            ))}
-          </div>
+          <Words
+            name={`${handle.id}-${one.id}`}
+            label={one.name}
+            now={its.to}
+            all={(["on", "off", "over"] as const).map((to) => [
+              to,
+              words[isUpAndDown(one) ? "blindsTo" : "to"][to],
+            ])}
+            isSmall
+            onPick={(to) => turn(one.id, to as PressTo)}
+          />
         )}
       </div>
     );
@@ -353,18 +403,22 @@ function Change(handle: Handle<{ boopler: Boopler; press: Press; onClose: () => 
     return (
       <Fragment>
         {its.length > manyChoices && (
-          <input
-            type="search"
-            aria-label={words.search}
-            placeholder={words.search}
-            mix={[
-              input(),
-              on("input", (event) => {
-                wanted = event.currentTarget.value;
-                void handle.update();
-              }),
-            ]}
-          />
+          <div mix={styles.search}>
+            <FindIcon />
+            <input
+              type="search"
+              aria-label={words.search}
+              placeholder={words.search}
+              mix={[
+                input(),
+                styles.searchField,
+                on("input", (event) => {
+                  wanted = event.currentTarget.value;
+                  void handle.update();
+                }),
+              ]}
+            />
+          </div>
         )}
         <fieldset aria-label={words.whats.home} mix={styles.things}>
           {[...rooms]
@@ -393,7 +447,7 @@ function Change(handle: Handle<{ boopler: Boopler; press: Press; onClose: () => 
   const nothingFor = (why: string) => (
     <p>
       {why}{" "}
-      <button type="button" mix={[button({ variant: "link" }), opens("connections")]}>
+      <button type="button" mix={[button({ variant: "secondary" }), opens("connections")]}>
         {pageOf(handle).text.menu.connections}
       </button>
     </p>
@@ -417,30 +471,14 @@ function Change(handle: Handle<{ boopler: Boopler; press: Press; onClose: () => 
           />
         </label>
         {lists.length > 1 && (
-          <div
-            aria-label={words.which}
-            mix={[
-              radioGroup(),
-              styles.words,
-              on("change", (event) => {
-                let { value } = event.target as HTMLInputElement;
-                show(() => (list = lists.find(({ id }) => id === value)));
-              }),
-            ]}
-          >
-            {lists.map((one) => (
-              <label key={one.id} mix={styles.word}>
-                <input
-                  type="radio"
-                  name={`${handle.id}-list`}
-                  value={one.id}
-                  checked={one.id === list?.id}
-                  mix={choice.input}
-                />
-                <span>{one.name}</span>
-              </label>
-            ))}
-          </div>
+          <Words
+            name={`${handle.id}-list`}
+            label={words.which}
+            now={list?.id ?? ""}
+            all={lists.map((one) => [one.id, one.name])}
+            isSmall
+            onPick={(value) => show(() => (list = lists.find(({ id }) => id === value)))}
+          />
         )}
       </Fragment>
     );
@@ -465,32 +503,15 @@ function Change(handle: Handle<{ boopler: Boopler; press: Press; onClose: () => 
         ]}
       >
         <h2 mix={styles.title}>{words.presses[press]}</h2>
-        <fieldset
-          mix={[
-            radioGroup(),
-            styles.words,
-            on("change", (event) =>
-              show(() => (what = (event.target as HTMLInputElement).value as What)),
-            ),
-          ]}
-        >
-          <legend mix={unseen}>{words.what}</legend>
-          {whats.map((one) => (
-            <label key={one} mix={styles.word}>
-              <input
-                type="radio"
-                name={`${handle.id}-what`}
-                value={one}
-                checked={one === what}
-                mix={[
-                  choice.input,
-                  ...(one === what ? [ref((node: HTMLInputElement) => node.focus())] : []),
-                ]}
-              />
-              <span>{words.whats[one]}</span>
-            </label>
-          ))}
-        </fieldset>
+        <Words
+          name={`${handle.id}-what`}
+          label={words.what}
+          now={what}
+          all={whats.map((one) => [one, words.whats[one]])}
+          isSmall
+          hasFocus
+          onPick={(value) => show(() => (what = value as What))}
+        />
         {what === "ask" ? (
           <label key="ask" mix={styles.field}>
             <span mix={styles.label}>{words.says}</span>
@@ -513,25 +534,33 @@ function Change(handle: Handle<{ boopler: Boopler; press: Press; onClose: () => 
             onList(choices)
           )
         ) : (
-          <p key="looking">{text.him.connecting}</p>
+          <p key="looking">
+            <Waiting /> {text.him.connecting}
+          </p>
         )}
-        <output mix={styles.result}>{problem}</output>
+        <output mix={styles.result}>{problem && <Wrong>{problem}</Wrong>}</output>
         <div mix={styles.end}>
           {before && (
             <button
               type="button"
-              mix={[button({ variant: "link" }), styles.first, on("click", () => void save(null))]}
+              mix={[
+                button({ variant: "secondary" }),
+                styles.first,
+                on("click", () => void save(null)),
+              ]}
             >
+              <BinIcon />
               {words.clear}
             </button>
           )}
           <button
             type="button"
-            mix={[button({ variant: "link" }), on("click", () => handle.props.onClose())]}
+            mix={[button({ variant: "secondary" }), on("click", () => handle.props.onClose())]}
           >
             {words.stop}
           </button>
           <button type="submit" disabled={!its} mix={button()}>
+            <CheckIcon />
             {text.settings.save}
           </button>
         </div>

@@ -1,6 +1,6 @@
-import { css, Fragment, on, ref, type Handle } from "remix/component";
+import { css, Fragment, on, ref, type Handle, type RemixNode } from "remix/component";
 
-import type { Styles } from "#remixcn/lib/styles.ts";
+import { mergeStyles, type Styles } from "#remixcn/lib/styles.ts";
 import { button } from "#remixcn/ui/button.tsx";
 import { input } from "#remixcn/ui/input.tsx";
 import { switchControl } from "#remixcn/ui/switch.tsx";
@@ -14,21 +14,33 @@ import {
 import type { Texts } from "../../locales/en.ts";
 import { limits, type Boopler, type Connectable, type Linked } from "../../state.ts";
 import { Camera, type NoCamera } from "./camera.tsx";
-import { MoreIcon, PlusIcon } from "./icons.tsx";
+import {
+  AgainIcon,
+  CheckIcon,
+  FindIcon,
+  MoreIcon,
+  OutIcon,
+  PlugIcon,
+  PlusIcon,
+  UnplugIcon,
+} from "./icons.tsx";
 import { Items } from "./items.tsx";
 import { act } from "./live.ts";
 import {
+  arrives,
+  byFinger,
   choice,
   columns,
   heading,
   keyForm,
   mini,
-  narrow,
-  opener,
   rows,
   sheet,
+  tag,
+  unfolds,
   view,
 } from "./looks.ts";
+import { Question } from "./question.tsx";
 import {
   comesIntoView,
   doesntTrain,
@@ -39,6 +51,7 @@ import {
   trainingPages,
 } from "./shared.tsx";
 import { nameOf } from "./side.tsx";
+import { Waiting, Wrong } from "./signs.tsx";
 
 /** What people can connect by its name. A row is a promise, so only what works is here, and what will work once Google lets our app in. */
 const home: Service[] = ["home-assistant", "sonos", "shelly"];
@@ -86,34 +99,16 @@ const stepStyles: Styles = {
   flexWrap: "wrap",
   alignItems: "center",
   justifyContent: "flex-end",
-  gap: "0.4em 1em",
+  gap: "0.7em 0.6em",
 };
 
 const styles = {
-  name: css({
-    ...opener,
-    marginRight: "auto",
-    // With a line below the name, the arrow stays beside the name.
-    "&:has(small)": { alignItems: "flex-start" },
-    "&:has(small) > svg": { marginTop: "0.2em" },
-  }),
-  /** Without a switch beside it, the whole row opens. */
-  whole: css({ flex: 1 }),
-  allowed: css({ display: "flex", gap: "0.45em" }),
-  free: css({ cursor: "pointer" }),
-  /** What comes with it stands below. The name and the switch are where every row has them, so they stay there once it goes. */
-  knows: css({
-    alignItems: "flex-start",
-    paddingBlock: "1.3em 1.1em",
-    "& > b": { marginTop: "0.1em" },
-    "& small": { marginTop: "0.2em" },
-    [narrow]: { paddingTop: "0.8em" },
-  }),
-  anything: css({
-    "& > svg": { width: "1.7em", height: "1.7em", flex: "none", marginRight: "0.55em" },
-  }),
+  allowed: css({ display: "flex", gap: "0.45em", "&:empty": { display: "none" } }),
 
   address: css({ paddingBottom: "1.4em" }),
+  /** The field is as wide as its row, and the buttons are below it. */
+  wide: css({ gridColumn: "1 / -1" }),
+  buttons: css({ ...stepStyles, gridColumn: "1 / -1", marginTop: "0.3em" }),
   sees: css({
     display: "grid",
     gridColumn: "1 / -1",
@@ -124,8 +119,7 @@ const styles = {
   deviceName: css({ display: "grid", gap: "0.4em", width: "100%" }),
   /** The button is apart from the text, or one would read both as one sentence. */
   last: css({ ...stepStyles, gridColumn: "1 / -1", "& > p": { marginRight: "auto" } }),
-  step: css({ ...stepStyles, paddingBottom: "1.4em" }),
-  sure: css({ ...stepStyles, width: "100%" }),
+  step: css({ ...stepStyles, width: "100%", paddingBottom: "1.4em" }),
   says: css({
     flex: "1 1 14em",
     textWrap: "pretty",
@@ -133,7 +127,6 @@ const styles = {
     // More than one button comes below the text, and also what people can do about it themselves.
     "&[data-long]": { flexBasis: "100%" },
   }),
-  trouble: css({ minHeight: 0, margin: 0, color: "var(--destructive)" }),
   /** Google looks at this button before it lets our app in: https://developers.google.com/identity/branding-guidelines */
   google: css({
     display: "flex",
@@ -142,7 +135,7 @@ const styles = {
     height: "40px",
     padding: "0 12px",
     border: "1px solid light-dark(#747775, #8e918f)",
-    borderRadius: "20px",
+    borderRadius: "22px",
     background: "light-dark(#fff, #131314)",
     color: "light-dark(#1f1f1f, #e3e3e3)",
     fontFamily: '"Google Sans", var(--font-sans)',
@@ -152,26 +145,24 @@ const styles = {
     letterSpacing: 0,
     textDecoration: "none",
     whiteSpace: "nowrap",
+    [byFinger]: { height: "44px" },
   }),
 
   details: css({
+    ...arrives,
     display: "grid",
     justifyItems: "start",
     gap: "1.1em",
-    paddingBottom: "1.4em",
+    padding: "0.3em 0 1.6em",
     color: "var(--secondary-foreground)",
   }),
   who: css({ display: "flex", flexWrap: "wrap", gap: "0.4em" }),
   question: css({ marginBottom: "0.6em" }),
   boopler: css({
     ...choice.around,
-    ...choice.plate,
-    display: "flex",
-    alignItems: "center",
-    gap: "0.6em",
+    ...choice.surface,
     padding: "0.45em 0.95em 0.5em 0.7em",
     borderRadius: "2em",
-    color: "var(--muted-foreground)",
   }),
   onlyRead: css({
     display: "flex",
@@ -179,25 +170,26 @@ const styles = {
     justifyContent: "space-between",
     gap: "1em",
     width: "100%",
+    minHeight: "2.3em",
+    color: "var(--foreground)",
     cursor: "pointer",
+    [byFinger]: { minHeight: "44px" },
   }),
-  can: css({
-    maxWidth: "44em",
-    color: "var(--muted-foreground)",
-    "& > summary": { width: "max-content", cursor: "pointer" },
-    "& > summary:hover": { color: "var(--foreground)" },
-    "& li": { marginTop: "0.4em", maxWidth: "34em" },
-  }),
+  can: css(
+    mergeStyles(unfolds, {
+      maxWidth: "44em",
+      color: "var(--muted-foreground)",
+      "& li": { marginTop: "0.4em", maxWidth: "34em" },
+    }),
+  ),
   /** For whoever knows the maker, and not where its app has the code. */
-  find: css({
-    "& > summary": { width: "max-content", cursor: "pointer" },
-    "& > summary:hover": { color: "var(--foreground)" },
-    "& dl": { margin: "0.2em 0 0.4em" },
-    "& dt": { marginTop: "0.8em", color: "var(--foreground)" },
-    "& dd": { margin: "0.1em 0 0", textWrap: "pretty" },
-  }),
-  end: css({ margin: "-0.4em 0 0 -0.4em" }),
-  start: css({ margin: "-0.6em 0 0 -0.4em" }),
+  find: css(
+    mergeStyles(unfolds, {
+      "& dl": { margin: "0.2em 0 0.4em" },
+      "& dt": { marginTop: "0.8em", color: "var(--foreground)" },
+      "& dd": { margin: "0.1em 0 0", textWrap: "pretty" },
+    }),
+  ),
 };
 
 /** Such as "February 3", with the year if it's another one. It never breaks into two lines. */
@@ -249,8 +241,6 @@ export function Links(handle: Handle<{ isOpen: boolean }>) {
   let asked: Connectable | undefined;
   /** Whether the program is at it already. Once it has nothing more to say about it, it's done. */
   let hasBegun = false;
-  /** Somebody types in another address, because the last one didn't work. */
-  let isRetyping = false;
   /** The row that shows what's set for it. */
   let shown: string | undefined;
   /** What somebody wants to disconnect, although it makes him forget. The page asks first. */
@@ -258,15 +248,30 @@ export function Links(handle: Handle<{ isOpen: boolean }>) {
   let wasOpened: string | undefined;
   /** Why the camera doesn't help, so people only get the field. */
   let noCamera: NoCamera | undefined;
-  /** The numbers that somebody has typed in. If one is wrong, they don't have to start over. */
+  /** The numbers or the address that somebody has typed in. If something is wrong with it, they don't have to start over. */
   let typed = "";
   /** The devices that were there before somebody added one. */
   let had = new Set<string>();
   /** The one that somebody has just added. Only few have a good name, so it's ready to be typed over. */
   let added: string | undefined;
 
+  /** Whether somebody has pressed the last button with the keyboard. */
+  let byKeyboard = false;
+
   const state = () => pageOf(handle).state;
   const words = () => pageOf(handle).text.links;
+
+  /** Once a button is gone, the one that comes instead has the focus. Otherwise, whoever uses the keyboard would begin at the top again. */
+  const press = (does: () => void) => [
+    ref((node: HTMLElement) => {
+      if (byKeyboard && document.activeElement === document.body)
+        node.focus({ preventScroll: true });
+    }),
+    on<HTMLElement, "click">("click", (event) => {
+      byKeyboard = event.detail === 0;
+      does();
+    }),
+  ];
 
   handle.queueTask(() => {
     let { signal } = handle;
@@ -292,7 +297,7 @@ export function Links(handle: Handle<{ isOpen: boolean }>) {
 
   function connect(what: Connectable, address?: string) {
     asked = what;
-    hasBegun = isRetyping = false;
+    hasBegun = false;
     noCamera = undefined;
     had = new Set(state().connections.map(({ id }) => id));
     if (what !== anything)
@@ -303,11 +308,16 @@ export function Links(handle: Handle<{ isOpen: boolean }>) {
 
   function stop() {
     asked = undefined;
-    hasBegun = isRetyping = false;
+    hasBegun = false;
     typed = "";
     void act({ do: "stop-connecting" });
     void handle.update();
   }
+  const never = () => (
+    <button type="button" mix={[button({ variant: "secondary" }), press(stop)]}>
+      {words().stop}
+    </button>
+  );
 
   /**
    * What people have to know before they say yes at a service. Its page only opens once they click. Google wants a click of its own
@@ -349,7 +359,8 @@ export function Links(handle: Handle<{ isOpen: boolean }>) {
     handle.queueTask(() => void window.open(url, "_blank", "noopener"));
   }
 
-  function addressForm(what: Connectable) {
+  /** If it didn't work, the field says why, and still has what somebody has typed in. */
+  function addressForm(what: Connectable, wrong?: RemixNode) {
     let isHome = what === "home-assistant";
     return (
       <form
@@ -359,11 +370,13 @@ export function Links(handle: Handle<{ isOpen: boolean }>) {
           styles.address,
           on("submit", (event) => {
             event.preventDefault();
-            connect(what, String(new FormData(event.currentTarget).get("address")).trim());
+            typed = String(new FormData(event.currentTarget).get("address")).trim();
+            connect(what, typed);
           }),
+          ref(comesIntoView),
         ]}
       >
-        <label mix={keyForm.label}>
+        <label mix={[keyForm.label, styles.wide]}>
           <span>{isHome ? words().homeAddress : words().address}</span>
           <input
             type="text"
@@ -373,19 +386,26 @@ export function Links(handle: Handle<{ isOpen: boolean }>) {
             autoCapitalize="none"
             spellcheck={false}
             required
+            defaultValue={typed}
+            aria-invalid={wrong ? "true" : undefined}
+            aria-describedby={wrong ? `${handle.id}-wrong` : undefined}
             placeholder={isHome ? "homeassistant.local:8123" : "https://…"}
-            mix={[input(), ref((node: HTMLInputElement) => node.focus())]}
+            mix={[input(), ref((node: HTMLInputElement) => node.focus({ preventScroll: true }))]}
           />
         </label>
-        <button type="submit" mix={button()}>
-          {words().connect}
-        </button>
-        <p mix={keyForm.line}>
-          {words().trust}{" "}
-          <button type="button" mix={[button({ variant: "link" }), on("click", stop)]}>
-            {words().stop}
+        {wrong && (
+          <p id={`${handle.id}-wrong`} role="alert" mix={keyForm.line}>
+            <Wrong>{wrong}</Wrong>
+          </p>
+        )}
+        <p mix={keyForm.line}>{words().trust}</p>
+        <div mix={styles.buttons}>
+          {never()}
+          <button type="submit" mix={button()}>
+            <PlugIcon />
+            {words().connect}
           </button>
-        </p>
+        </div>
       </form>
     );
   }
@@ -438,6 +458,7 @@ export function Links(handle: Handle<{ isOpen: boolean }>) {
           />
         </label>
         <button type="submit" mix={button()}>
+          <PlusIcon />
           {words().add}
         </button>
         <p mix={keyForm.line}>{words().whereCode}</p>
@@ -450,7 +471,10 @@ export function Links(handle: Handle<{ isOpen: boolean }>) {
             }),
           ]}
         >
-          <summary>{words().findCode}</summary>
+          <summary>
+            {words().findCode}
+            <MoreIcon />
+          </summary>
           <dl>
             {words().codes.map(({ maker, where }) => (
               <Fragment key={maker}>
@@ -462,9 +486,7 @@ export function Links(handle: Handle<{ isOpen: boolean }>) {
         </details>
         <div mix={styles.last}>
           <p mix={keyForm.line}>{words().aiHears}</p>
-          <button type="button" mix={[button({ variant: "link" }), on("click", stop)]}>
-            {words().stop}
-          </button>
+          {never()}
         </div>
       </form>
     );
@@ -501,36 +523,34 @@ export function Links(handle: Handle<{ isOpen: boolean }>) {
     let { connecting } = state();
     if (busy() !== what) return null;
     if (!connecting) return what === anything ? addressForm(what) : null;
-    if (connecting.step === "address" || isRetyping) return addressForm(what);
+    if (connecting.step === "address") return addressForm(what);
     if (connecting.step === "code") return codeForm();
     if (connecting.step === "failed") {
-      let isOver = connecting.why === "withdrawn";
+      let why = failure(what, connecting.why);
+      if (connecting.why === "withdrawn")
+        return (
+          <div key="failed" mix={[styles.step, ref(comesIntoView)]}>
+            <p role="alert" data-long="" mix={styles.says}>
+              {why}
+            </p>
+            <button type="button" mix={[button(), press(stop)]}>
+              <CheckIcon />
+              {words().fine}
+            </button>
+          </div>
+        );
+      // Somebody has typed it in, so they can also repair it right here. He finds most Home Assistants by himself.
+      if (what === anything || (what === "home-assistant" && typed)) return addressForm(what, why);
       return (
         <div key="failed" mix={[styles.step, ref(comesIntoView)]}>
-          <p data-long="" mix={styles.says}>
-            {failure(what, connecting.why)}
+          <p role="alert" data-long="" mix={styles.says}>
+            <Wrong>{why}</Wrong>
           </p>
-          <button
-            type="button"
-            mix={[button(isOver ? {} : { variant: "link" }), on("click", stop)]}
-          >
-            {isOver ? words().fine : words().stop}
+          {never()}
+          <button type="button" mix={[button(), on("click", () => connect(what))]}>
+            <AgainIcon />
+            {words().again}
           </button>
-          {!isOver && (
-            <button
-              type="button"
-              mix={[
-                button(),
-                on("click", () => {
-                  if (what !== anything) return connect(what);
-                  isRetyping = true;
-                  void handle.update();
-                }),
-              ]}
-            >
-              {words().again}
-            </button>
-          )}
         </div>
       );
     }
@@ -538,9 +558,7 @@ export function Links(handle: Handle<{ isOpen: boolean }>) {
       return (
         <fieldset key="choose" mix={[styles.step, ref(comesIntoView)]}>
           <legend mix={styles.question}>{words().whichTv}</legend>
-          <button type="button" mix={[button({ variant: "link" }), on("click", stop)]}>
-            {words().stop}
-          </button>
+          {never()}
           {connecting.from.map(({ id, name }) => (
             <button key={id} type="button" mix={[button(), on("click", () => connect(what, id))]}>
               {name}
@@ -554,6 +572,7 @@ export function Links(handle: Handle<{ isOpen: boolean }>) {
     let { runsOn } = state();
     return (
       <div key="step" mix={styles.step}>
+        {!isSignIn && <Waiting />}
         {/* Each step has a text of its own, and all of it comes into view. The button stays, so nobody loses it. */}
         <p
           key={connecting.step}
@@ -571,9 +590,7 @@ export function Links(handle: Handle<{ isOpen: boolean }>) {
               : words().looking}
           {isSignIn && isAtGoogle && noTraining()}
         </p>
-        <button type="button" mix={[button({ variant: "link" }), on("click", stop)]}>
-          {words().stop}
-        </button>
+        {never()}
         {isSignIn && isAtGoogle && doesntTrain(runsOn, pageOf(handle).text)}
         {connecting.step === "sign-in" && !(isAtGoogle && runsOn.mayTrain) && (
           <a
@@ -582,7 +599,11 @@ export function Links(handle: Handle<{ isOpen: boolean }>) {
             rel="noreferrer"
             mix={isAtGoogle ? styles.google : button()}
           >
-            {isAtGoogle && <img src={picturesOf(handle).google} alt="" width={20} height={20} />}
+            {isAtGoogle ? (
+              <img src={picturesOf(handle).google} alt="" width={20} height={20} />
+            ) : (
+              <OutIcon />
+            )}
             {isAtGoogle ? words().google : words().open}
           </a>
         )}
@@ -595,43 +616,38 @@ export function Links(handle: Handle<{ isOpen: boolean }>) {
     let { address, forgetsAt, id, isElsewhere, isWithdrawn, service, status } = connection;
     let { text } = pageOf(handle);
     let isOut = status === "signed-out";
-    let isSignedOut = isOut && !isOnMac(service);
+    let macHelps = isOut && isOnMac(service) && macHelp(service);
+    let signIn = () => connect(service ?? anything, address);
+    let its = isWithdrawn
+      ? {
+          why: words().withdrawn,
+          icon: <UnplugIcon />,
+          helps: words().disconnect,
+          run: () => void act({ do: "disconnect", id }),
+        }
+      : isOut && !macHelps
+        ? { why: words().signedOut, icon: <OutIcon />, helps: words().signInAgain, run: signIn }
+        : isElsewhere
+          ? { why: words().elsewhere, icon: <CheckIcon />, helps: words().atHome, run: signIn }
+          : {
+              why: macHelps || words().unreachable,
+              icon: <AgainIcon />,
+              helps: words().again,
+              run: () => tryAgain(connection),
+            };
     return (
       <div key="trouble" mix={styles.step}>
-        <p data-long={isOut && !isSignedOut ? "" : undefined} mix={[styles.says, styles.trouble]}>
-          {isWithdrawn
-            ? words().withdrawn
-            : isSignedOut
-              ? words().signedOut
-              : isOut && isOnMac(service)
-                ? macHelp(service)
-                : isElsewhere
-                  ? words().elsewhere
-                  : words().unreachable}
+        <p data-long={macHelps ? "" : undefined} mix={styles.says}>
+          <Wrong>{its.why}</Wrong>
         </p>
         {forgetsAt && (
           <p data-long="" mix={styles.says}>
             {words().forgetsOn(dayName(forgetsAt, text))}
           </p>
         )}
-        <button
-          type="button"
-          mix={[
-            button({ variant: "link" }),
-            on("click", () => {
-              if (isWithdrawn) return void act({ do: "disconnect", id });
-              if (isSignedOut || isElsewhere) return connect(service ?? anything, address);
-              tryAgain(connection);
-            }),
-          ]}
-        >
-          {isWithdrawn
-            ? words().disconnect
-            : isSignedOut
-              ? words().signInAgain
-              : isElsewhere
-                ? words().atHome
-                : words().again}
+        <button type="button" mix={[button({ variant: "secondary" }), on("click", its.run)]}>
+          {its.icon}
+          {its.helps}
         </button>
       </div>
     );
@@ -695,19 +711,17 @@ export function Links(handle: Handle<{ isOpen: boolean }>) {
               : hasDoor && <p>{words().doorsNote}</p>}
             {locked ? <p>{words().locked(locked)}</p> : null}
             {service && busy() === service ? (
-              <div key="step" mix={styles.sure}>
-                {progress(service)}
-              </div>
+              progress(service)
             ) : (
               <button
                 key="new"
                 type="button"
                 mix={[
-                  button({ variant: "link" }),
-                  styles.start,
+                  button({ variant: "secondary" }),
                   on("click", () => connect(service ?? anything)),
                 ]}
               >
+                <FindIcon />
                 {words().lookForNew}
               </button>
             )}
@@ -805,12 +819,8 @@ export function Links(handle: Handle<{ isOpen: boolean }>) {
             {/* It stays, so that nothing jumps under the mouse. */}
             <p mix={styles.says}>
               {kinds
-                ? isCareful
-                  ? words().blindsOff
-                  : words().blindsNote
-                : isCareful
-                  ? words().doorHelp
-                  : words().doorNote}
+                ? words()[isCareful ? "blindsOff" : "blindsNote"]
+                : `${words()[isCareful ? "doorHelp" : "doorNote"]} ${words().hideDoors}`}
             </p>
           </>
         )}
@@ -825,7 +835,10 @@ export function Links(handle: Handle<{ isOpen: boolean }>) {
           !can.some(({ mayChange }) => mayChange) && <p>{words().onlyLooks}</p>}
         {!kinds && can.length > 0 && (
           <details mix={styles.can}>
-            <summary>{words().can(can.length)}</summary>
+            <summary>
+              {words().can(can.length)}
+              <MoreIcon />
+            </summary>
             <ul>
               {can.map(({ does, name }) => (
                 <li key={name}>{does || name}</li>
@@ -834,37 +847,29 @@ export function Links(handle: Handle<{ isOpen: boolean }>) {
           </details>
         )}
         {warning && leaving === id ? (
-          <div key="sure" mix={styles.sure}>
-            <p data-long="" mix={styles.says}>
-              {warning}
-            </p>
-            <button
-              type="button"
-              mix={[
-                button({ variant: "link" }),
-                ref((node: HTMLButtonElement) => node.focus()),
-                on("click", () => leave(undefined)),
-              ]}
-            >
-              {words().keep}
-            </button>
-            <button
-              type="button"
-              mix={[button(), on("click", () => void act({ do: "disconnect", id }))]}
-            >
-              {words().disconnect}
-            </button>
-          </div>
+          <Question
+            key="sure"
+            says={warning}
+            keep={words().keep}
+            does={words().disconnect}
+            icon={<UnplugIcon />}
+            isLong
+            onKeep={(isKey) => {
+              byKeyboard = isKey;
+              leave(undefined);
+            }}
+            onDo={() => void act({ do: "disconnect", id })}
+          />
         ) : (
           <button
             key="leave"
             type="button"
             mix={[
-              button({ variant: "link" }),
-              styles.end,
-              on("click", () => (warning ? leave(id) : void act({ do: "disconnect", id }))),
+              button({ variant: "secondary" }),
+              press(() => (warning ? leave(id) : void act({ do: "disconnect", id }))),
             ]}
           >
+            <UnplugIcon />
             {words().disconnect}
           </button>
         )}
@@ -890,7 +895,7 @@ export function Links(handle: Handle<{ isOpen: boolean }>) {
     return (
       <li
         key={id}
-        data-on={isOn && status === "ready" && !isWaiting ? "" : undefined}
+        data-off={isOn && status === "ready" && !isWaiting ? undefined : ""}
         mix={rows.item}
       >
         <div
@@ -901,8 +906,7 @@ export function Links(handle: Handle<{ isOpen: boolean }>) {
             type="button"
             aria-expanded={isShown}
             mix={[
-              styles.name,
-              ...(isDevice ? [styles.whole] : []),
+              rows.opener,
               on("click", () => {
                 shown = isShown ? undefined : id;
                 leave(undefined);
@@ -913,7 +917,6 @@ export function Links(handle: Handle<{ isOpen: boolean }>) {
               {name}
               {line && <small mix={rows.line}>{line}</small>}
             </b>
-            <MoreIcon />
           </button>
           <span aria-hidden="true" mix={styles.allowed}>
             {mayUse.map((one) => (
@@ -932,19 +935,20 @@ export function Links(handle: Handle<{ isOpen: boolean }>) {
               ]}
             />
           )}
+          <MoreIcon />
         </div>
         {hasTrouble && trouble(connection)}
         {isWaiting && (
           <div key="training" mix={styles.step}>
-            <p data-long="" mix={[styles.says, styles.trouble]}>
-              {noTraining()}
+            <p data-long="" mix={styles.says}>
+              <Wrong>{noTraining()}</Wrong>
             </p>
             {doesntTrain(runsOn, pageOf(handle).text)}
           </div>
         )}
-        {isShown && details(connection)}
         {/* The button for new ones is in the details, and so is what comes of it. */}
         {!(isShown && items && isOn) && step}
+        {isShown && details(connection)}
       </li>
     );
   }
@@ -970,81 +974,46 @@ export function Links(handle: Handle<{ isOpen: boolean }>) {
     let called = words().names[service];
     let connection = connectionOf(service);
     if (connection) return connected(called, connection);
-    if (state().waiting.includes(service))
-      return (
-        <li key={service} mix={rows.item}>
-          <div mix={rows.row}>
-            <b mix={rows.name}>{called}</b>
-            <small>{pageOf(handle).text.notYet}</small>
-          </div>
-        </li>
-      );
-    let step = progress(service);
-    // Before somebody connects it. After that, the next step is all that counts.
-    let said = step ? undefined : words().knows[service as keyof Texts["links"]["knows"]];
-    let knows = said && `${handle.id}-${service}`;
-    // One switch for everything: on means that he may use it, and the first time that somebody signs in.
+    if (!state().waiting.includes(service))
+      return offer(service, called, words().knows[service as keyof Texts["links"]["knows"]]);
     return (
-      <li key={service} data-free="" mix={rows.item}>
-        <label
-          style={switchOn(step && "connecting")}
-          mix={[rows.row, styles.free, ...(knows ? [styles.knows] : [])]}
-        >
-          <b mix={rows.name}>
-            {called}
-            {knows && (
-              <small id={knows} mix={rows.line}>
-                {said}
-              </small>
-            )}
-          </b>
-          <input
-            type="checkbox"
-            aria-label={called}
-            aria-describedby={knows}
-            checked={busy() === service}
-            mix={[
-              switchControl(),
-              on("change", () => (busy() === service ? stop() : connect(service))),
-            ]}
-          />
-        </label>
-        {step}
+      <li key={service} data-off="" mix={rows.item}>
+        <div mix={rows.row}>
+          <b mix={rows.name}>{called}</b>
+          <small mix={tag}>{pageOf(handle).text.notYet}</small>
+        </div>
       </li>
     );
   }
 
-  /** For something that has no row yet. */
-  function adding(
-    what: typeof anything | typeof device | typeof tv,
-    called: string,
-    knows?: string,
-  ) {
-    let isMine = busy() === what;
+  function begin(what: Connectable) {
+    if (busy()) stop();
+    if (what !== anything) return connect(what);
+    asked = what;
+    void handle.update();
+  }
+
+  /** Nobody has connected it yet. Once somebody does, the next step is all that counts. */
+  function offer(what: Connectable, called: string, knows?: string) {
+    let isBusy = busy() === what;
     return (
-      <li key={what} data-free="" mix={rows.item}>
-        <button
-          type="button"
-          aria-expanded={isMine}
-          mix={[
-            rows.row,
-            styles.anything,
-            ...(knows && !isMine ? [styles.knows] : []),
-            on("click", () => {
-              if (busy()) stop();
-              if (isMine) return;
-              if (what !== anything) return connect(what);
-              asked = what;
-              void handle.update();
-            }),
-          ]}
-        >
+      <li key={what} mix={rows.item}>
+        <div mix={rows.row}>
           <b mix={rows.name}>
             {called}
-            {knows && !isMine && <small mix={rows.line}>{knows}</small>}
+            {knows && !isBusy && <small mix={rows.line}>{knows}</small>}
           </b>
-          <PlusIcon />
-        </button>
+          {!isBusy && (
+            <button
+              type="button"
+              aria-label={`${words().connect}: ${called}`}
+              mix={[button({ variant: "secondary" }), press(() => begin(what))]}
+            >
+              <PlugIcon />
+              {words().connect}
+            </button>
+          )}
+        </div>
         {progress(what)}
       </li>
     );
@@ -1059,12 +1028,12 @@ export function Links(handle: Handle<{ isOpen: boolean }>) {
       if (asked === device || asked === tv) {
         added = devices.find(({ id }) => !had.has(id))?.id;
         shown = added ?? shown;
-        typed = "";
       }
       // Right after he has found them, people want to see which ones, and give them names.
       if (asked === shelly) shown = connectionOf(shelly)?.id ?? shown;
       asked = undefined;
-      hasBegun = isRetyping = false;
+      hasBegun = false;
+      typed = "";
     }
     openSignIn();
     if (!handle.props.isOpen) handle.queueTask(closeCamera);
@@ -1077,8 +1046,8 @@ export function Links(handle: Handle<{ isOpen: boolean }>) {
           <ul mix={rows.list}>
             {all(home)}
             {devices.map((one) => connected(one.name, one))}
-            {available.includes(device) && adding(device, words().addDevice, words().deviceKnows)}
-            {available.includes(tv) && adding(tv, words().names[tv])}
+            {available.includes(device) && offer(device, words().addDevice, words().deviceKnows)}
+            {available.includes(tv) && offer(tv, words().names[tv])}
           </ul>
         </div>
         <div>
@@ -1086,7 +1055,7 @@ export function Links(handle: Handle<{ isOpen: boolean }>) {
           <ul mix={rows.list}>
             {others.map((one) => connected(one.name, one))}
             {all(day)}
-            {adding(anything, words().anything)}
+            {offer(anything, words().anything)}
           </ul>
         </div>
       </section>

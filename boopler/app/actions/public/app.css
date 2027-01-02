@@ -57,17 +57,29 @@
     /* Black, and white in dark mode, as all our buttons. */
     --primary: var(--foreground);
     --primary-foreground: light-dark(#fff, #0d0c0b);
+    /*
+     * Everything that one can press, fill in or choose lies on a soft surface. It's made of ink, so one sees it on the sheet, on the glass in his
+     * room, and on another soft surface. From weak to strong: a row or a field, a button, one that somebody points at, and one that's pressed.
+     */
+    --soft-sm: color-mix(in oklab, var(--foreground) 5.5%, transparent);
+    --soft-md: color-mix(in oklab, var(--foreground) 8%, transparent);
+    --soft-lg: color-mix(in oklab, var(--foreground) 14%, transparent);
+    --soft-xl: color-mix(in oklab, var(--foreground) 20%, transparent);
+    /* The thin line around a field. */
+    --soft-edge: color-mix(in oklab, var(--foreground) 15%, transparent);
+    --secondary: var(--soft-md);
     /* Quieter than the text, but not as quiet as a hint. */
-    --secondary: light-dark(#fbfaf8, #262421);
     --secondary-foreground: light-dark(#454340, #b3b1ab);
     --muted: light-dark(#f3f1ec, #171614);
-    --muted-foreground: light-dark(#6b6862, #8d8a84);
+    --muted-foreground: light-dark(#6b6862, #8f8c86);
     /* A small plate that lies on the sheet, such as the choice that counts. */
     --accent: light-dark(#fbfaf8, #262421);
     --accent-foreground: var(--foreground);
+    /* On a soft surface, a plate is brighter, such as the one of the AI that he runs on. */
+    --plate: light-dark(#fff, #2c2a26);
     --popover: var(--accent);
     --popover-foreground: var(--foreground);
-    --destructive: light-dark(#b3401c, #ff9d7a);
+    --destructive: light-dark(#a03512, #ff9d7a);
     --border: light-dark(#e2dfd7, #2b2927);
     --input: light-dark(#dedbd3, #34322e);
     --ring: light-dark(#0b6b4b, #34c492);
@@ -118,6 +130,7 @@
     :root {
       --border: light-dark(#85817a, #827e77);
       --input: light-dark(#85817a, #827e77);
+      --soft-edge: var(--input);
     }
   }
 }

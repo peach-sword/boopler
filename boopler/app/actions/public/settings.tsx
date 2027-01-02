@@ -16,21 +16,23 @@ import {
   type Language,
   type Settings as SettingsState,
 } from "../../state.ts";
+import { CheckIcon, MoreIcon } from "./icons.tsx";
 import { act } from "./live.ts";
-import { arrives, choice, heading, narrow, rows, rowStyles, sheet, tray, view } from "./looks.ts";
+import { heading, narrow, rows, rowStyles, sheet, unfolds, view, wholeRow } from "./looks.ts";
+import { Question } from "./question.tsx";
 import { pageOf } from "./shared.tsx";
+import { Words } from "./words.tsx";
 
 const looks = ["computer", "light", "dark"] as const;
 
 const styles = {
   one: css({ display: "block", width: "auto", maxWidth: "44em", marginTop: "2.2em" }),
-  levels: css({ marginTop: "0.2em", borderBottom: "1px solid var(--border)" }),
+  levels: css({ marginTop: "0.2em" }),
   level: css(
-    mergeStyles(rowStyles, {
+    mergeStyles(rowStyles, wholeRow, {
       alignItems: "flex-start",
       minHeight: 0,
       padding: "0.95em 0",
-      cursor: "pointer",
       "& > input": { marginTop: "0.05em" },
       [narrow]: { minHeight: 0, padding: "0.9em 0" },
     }),
@@ -51,29 +53,8 @@ const styles = {
     lineHeight: 1.4,
     textWrap: "pretty",
   }),
-  confirm: css({
-    ...arrives,
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: "0.2em 0.6em",
-    padding: "0 0 1.1em 2.25em",
-    [narrow]: { paddingLeft: 0 },
-  }),
-  words: css({
-    display: "inline-flex",
-    flexWrap: "wrap",
-    padding: "0.22em",
-    borderRadius: "1.1em",
-    ...tray,
-  }),
-  word: css({
-    ...choice.around,
-    ...choice.plate,
-    padding: "0.55em 1.1em 0.6em",
-    borderRadius: "0.9em",
-    color: "var(--secondary-foreground)",
-  }),
+  /** Below the level that it's about. */
+  sure: css({ padding: "0 0 1.1em 2.25em", [narrow]: { paddingLeft: 0 } }),
   end: css({
     display: "flex",
     alignItems: "center",
@@ -82,15 +63,14 @@ const styles = {
     marginTop: "0.6em",
     color: "var(--muted-foreground)",
   }),
-  nerds: css({
-    maxWidth: "44em",
-    marginTop: "3em",
-    paddingTop: "1.1em",
-    borderTop: "1px solid var(--border)",
-    color: "var(--muted-foreground)",
-    "& > summary": { width: "max-content", cursor: "pointer" },
-    "& > summary:hover": { color: "var(--foreground)" },
-  }),
+  nerds: css(
+    mergeStyles(unfolds, {
+      maxWidth: "44em",
+      marginTop: "1.6em",
+      paddingTop: "1.1em",
+      color: "var(--muted-foreground)",
+    }),
+  ),
   facts: css({
     display: "grid",
     gridTemplateColumns: "max-content minmax(0, 1fr)",
@@ -101,50 +81,16 @@ const styles = {
   ours: css({ whiteSpace: "pre-line" }),
 };
 
-interface WordsProps {
-  name: string;
-  /** The value of the one that counts. */
-  now: string | number;
-  all: readonly (readonly [value: string | number, says: string])[];
-}
+const set = (settings: Partial<SettingsState>) => void act({ do: "set", settings });
 
-/** A row of words of which one counts, for a fieldset that is a radio group. */
-function Words(handle: Handle<WordsProps>) {
-  return () => {
-    let { all, name, now } = handle.props;
-    return (
-      <div mix={styles.words}>
-        {all.map(([value, says]) => (
-          <label key={String(value)} mix={styles.word}>
-            <input
-              type="radio"
-              name={name}
-              value={String(value)}
-              checked={value === now}
-              mix={choice.input}
-            />
-            <span>{says}</span>
-          </label>
-        ))}
-      </div>
-    );
-  };
-}
-
-/** Makes a fieldset one question with a few answers. What somebody picks inside it is a new setting. */
-const asks = (settingOf: (value: string) => Partial<SettingsState>): MixInput<HTMLElement> => [
-  field.set(),
-  radioGroup(),
-  styles.one,
-  on<HTMLElement, "change">("change", (event) => {
-    let { value } = event.target as HTMLInputElement;
-    void act({ do: "set", settings: settingOf(value) });
-  }),
-];
+/** Makes a fieldset one question with a few answers. */
+const asks = (): MixInput<HTMLElement> => [field.set(), radioGroup(), styles.one];
 
 /** How he behaves, what he should know, and how the page looks. It counts for all Booplers. */
 export function Settings(handle: Handle<{ language: Language; isOpen: boolean }>) {
   let isSaved = false;
+  /** Somebody has written something new. */
+  let isChanged = false;
   /** Waiting for the second click before he switches to "Without asking". */
   let isAsking = false;
   let carefulGroup: HTMLFieldSetElement | undefined;
@@ -228,11 +174,11 @@ export function Settings(handle: Handle<{ language: Language; isOpen: boolean }>
           ]}
         >
           <legend mix={field.legend()}>{words.careful}</legend>
-          <ul mix={styles.levels}>
+          <ul mix={[rows.list, styles.levels]}>
             {howCareful.map((level) => {
               let { line, name } = words.carefulLevels[level];
               return (
-                <li key={level} data-on="" mix={rows.item}>
+                <li key={level} mix={rows.item}>
                   <label mix={styles.level}>
                     <input
                       type="radio"
@@ -247,25 +193,15 @@ export function Settings(handle: Handle<{ language: Language; isOpen: boolean }>
                     </b>
                   </label>
                   {level === "without-asking" && isAsking && (
-                    <div mix={styles.confirm}>
-                      <button
-                        type="button"
-                        mix={[
-                          button(),
-                          on("click", (event) => allowWithoutAsking(event.detail === 0)),
-                        ]}
-                      >
-                        {words.carefulYes}
-                      </button>
-                      <button
-                        type="button"
-                        mix={[
-                          button({ variant: "link" }),
-                          on("click", (event) => cancelWithoutAsking(event.detail === 0)),
-                        ]}
-                      >
-                        {words.carefulNo}
-                      </button>
+                    <div mix={styles.sure}>
+                      <Question
+                        keep={words.carefulNo}
+                        does={words.carefulYes}
+                        isHarmless
+                        atStart
+                        onKeep={cancelWithoutAsking}
+                        onDo={allowWithoutAsking}
+                      />
                     </div>
                   )}
                 </li>
@@ -276,32 +212,27 @@ export function Settings(handle: Handle<{ language: Language; isOpen: boolean }>
             {words.carefulLine}
           </p>
         </fieldset>
-        <fieldset
-          aria-describedby={`${handle.id}-off`}
-          mix={asks((value) => ({
-            offAfterSeconds: Number(value) as SettingsState["offAfterSeconds"],
-          }))}
-        >
+        <fieldset aria-describedby={`${handle.id}-off`} mix={asks()}>
           <legend mix={field.legend()}>{words.off}</legend>
           <Words
             name="off"
-            now={settings.offAfterSeconds}
-            all={offAfterSteps.map((value) => [value, words.offSteps[value]])}
+            now={String(settings.offAfterSeconds)}
+            all={offAfterSteps.map((value) => [String(value), words.offSteps[value]])}
+            onPick={(value) =>
+              set({ offAfterSeconds: Number(value) as SettingsState["offAfterSeconds"] })
+            }
           />
           <p id={`${handle.id}-off`} mix={field.description()}>
             {words.offLine}
           </p>
         </fieldset>
-        <fieldset
-          mix={asks((value) => ({
-            quieterDb: Number(value) as SettingsState["quieterDb"],
-          }))}
-        >
+        <fieldset mix={asks()}>
           <legend mix={field.legend()}>{words.quieter}</legend>
           <Words
             name="quieter"
-            now={settings.quieterDb}
-            all={quieterSteps.map((value) => [value, words.quieterSteps[value]])}
+            now={String(settings.quieterDb)}
+            all={quieterSteps.map((value) => [String(value), words.quieterSteps[value]])}
+            onPick={(value) => set({ quieterDb: Number(value) as SettingsState["quieterDb"] })}
           />
         </fieldset>
         <form
@@ -312,6 +243,7 @@ export function Settings(handle: Handle<{ language: Language; isOpen: boolean }>
               let instructions = String(new FormData(event.currentTarget).get("instructions"));
               let answer = await act({ do: "set", settings: { instructions } });
               isSaved = answer.ok;
+              isChanged = !answer.ok;
               if (!signal.aborted) void handle.update();
             }),
           ]}
@@ -327,9 +259,11 @@ export function Settings(handle: Handle<{ language: Language; isOpen: boolean }>
               mix={[
                 textarea(),
                 field.control(),
-                on("input", () => {
-                  if (!isSaved) return;
+                on("input", (event) => {
+                  let isOther = event.currentTarget.value !== settings.instructions;
+                  if (!isSaved && isOther === isChanged) return;
                   isSaved = false;
+                  isChanged = isOther;
                   void handle.update();
                 }),
               ]}
@@ -337,33 +271,37 @@ export function Settings(handle: Handle<{ language: Language; isOpen: boolean }>
           </field.Context>
           <p mix={styles.end}>
             <output>{isSaved && words.saved}</output>
-            <button type="submit" mix={button()}>
+            <button type="submit" disabled={!isChanged} mix={button()}>
+              <CheckIcon />
               {words.save}
             </button>
           </p>
         </form>
-        <fieldset mix={asks((value) => ({ language: value as Language }))}>
+        <fieldset mix={asks()}>
           <legend mix={field.legend()}>{words.language}</legend>
           <Words
             name="language"
             now={language}
             all={languages.map((value) => [value, texts[value].language])}
+            onPick={(value) => set({ language: value as Language })}
           />
         </fieldset>
-        <fieldset
-          mix={asks((value) => ({
-            theme: value === "computer" ? null : (value as SettingsState["theme"]),
-          }))}
-        >
+        <fieldset mix={asks()}>
           <legend mix={field.legend()}>{words.look}</legend>
           <Words
             name="look"
             now={settings.theme ?? "computer"}
             all={looks.map((value) => [value, words.looks[value]])}
+            onPick={(value) =>
+              set({ theme: value === "computer" ? null : (value as SettingsState["theme"]) })
+            }
           />
         </fieldset>
         <details mix={styles.nerds}>
-          <summary>{words.nerds}</summary>
+          <summary>
+            {words.nerds}
+            <MoreIcon />
+          </summary>
           <dl mix={styles.facts}>
             <dt>{words.version}</dt>
             <dd>{about.version}</dd>

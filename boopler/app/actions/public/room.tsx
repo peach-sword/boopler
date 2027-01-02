@@ -1,8 +1,9 @@
 import { css, on, ref, type Handle } from "remix/component";
 
 import type { FailureCode } from "../../../../shared/v3-protocol.ts";
-import type { Styles } from "#remixcn/lib/styles.ts";
+import { mergeStyles, type Styles } from "#remixcn/lib/styles.ts";
 import { button } from "#remixcn/ui/button.tsx";
+import { input } from "#remixcn/ui/input.tsx";
 import { radioGroup } from "#remixcn/ui/radio-group.tsx";
 import type { Texts } from "../../locales/en.ts";
 import {
@@ -18,11 +19,12 @@ import {
   type State,
 } from "../../state.ts";
 import { BatteryReadout } from "./battery.tsx";
-import { PencilIcon, PressIcon } from "./icons.tsx";
+import { BinIcon, CheckIcon, PencilIcon, PlusIcon, PressIcon } from "./icons.tsx";
 import { Light } from "./light.tsx";
 import { serviceName } from "./links.tsx";
 import { act, givePicture } from "./live.ts";
 import {
+  byFinger,
   choice,
   inRoom,
   large,
@@ -35,12 +37,13 @@ import {
   roomStyles,
   unseen,
   view,
-  warning,
 } from "./looks.ts";
 import { Behind, PlaceEvent, Placing, TakeEvent, takesDrops } from "./own-picture.tsx";
+import { Question } from "./question.tsx";
 import { pageOf } from "./shared.tsx";
 import { Shortcuts } from "./shortcuts.tsx";
 import { nameOf } from "./side.tsx";
+import { Wrong } from "./signs.tsx";
 import { Where } from "./where.tsx";
 
 /** What his ring shows when he's ready, and while he's thinking. When somebody picks a color, it shows it for a moment, as long as the real one does. */
@@ -93,10 +96,18 @@ function hintOf({ connections, runsOn: { ai, hearing, keys, trouble } }: State, 
 }
 
 const question: Styles = { color: "var(--secondary-foreground)", fontSize: "0.95em" };
+/** A phone held sideways: his lights fit beside his name. */
+const sideways = "@media (min-width: 36rem) and (max-width: 56rem)";
 
 const styles = {
   room: css(roomStyles),
-  panel: css(panelStyles),
+  panel: css(
+    mergeStyles(panelStyles, {
+      [sideways]: {
+        "&:not([data-open])": { flexDirection: "row", alignItems: "center", gap: "1em" },
+      },
+    }),
+  ),
   hint: css({
     position: "absolute",
     top: "1em",
@@ -106,60 +117,33 @@ const styles = {
     gap: "0.6em",
     width: "max-content",
     maxWidth: "calc(100% - 2em)",
-    padding: "0.35em 0.8em 0.35em 1.2em",
+    padding: "0.45em 0.5em 0.45em 1.2em",
     translate: "-50%",
-    borderRadius: "2em",
+    borderRadius: "1.7em",
     background: "var(--popover)",
     boxShadow: "var(--shadow-md)",
-    // Its button is as dark as the text, and always has its line.
-    "& > button": { color: "inherit", textDecorationColor: "var(--muted-foreground)" },
+    textWrap: "balance",
   }),
 
-  /** His name, and how he is below it. */
-  who: css({ minWidth: 0 }),
-  name: css({
-    minWidth: 0,
-    maxWidth: "100%",
-    padding: "0.35em 0.75em 0.2em",
-    borderRadius: "0.8em",
-    textAlign: "start",
-  }),
-  called: css({
+  who: css({ minWidth: 0, [sideways]: { flex: "1 1 0" } }),
+  /** His name and how he is stand together, and what one can do is apart from that. */
+  title: css({
     display: "flex",
-    alignItems: "center",
-    gap: "0.75em",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    gap: "0.1em 0.9em",
+    padding: "0.1em 0.6em 0",
     "& > strong": {
       overflow: "hidden",
       fontSize: "1.9em",
       ...large,
-      lineHeight: 1.15,
+      lineHeight: 1.2,
       textOverflow: "ellipsis",
       whiteSpace: "nowrap",
     },
   }),
-  /** It only looks like a button of its own. A click on his name does the same. */
-  edit: css({
-    display: "flex",
-    flex: "none",
-    alignItems: "center",
-    gap: "0.4em",
-    padding: "0.3em 0.85em 0.35em 0.65em",
-    borderRadius: "2em",
-    background: "var(--accent)",
-    color: "var(--secondary-foreground)",
-    fontSize: "0.9em",
-    boxShadow: "var(--shadow-xs)",
-    transition: "color 160ms ease",
-    "button:hover &, &:hover": { color: "var(--foreground)" },
-    "& > svg": { width: "1em", height: "1em", flex: "none" },
-  }),
-  meta: css({
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: "0.3em 0.75em",
-    "div&": { padding: "0 0.75em 0.45em" },
-  }),
+  acts: css({ display: "flex", flexWrap: "wrap", gap: "0.5em", padding: "0.45em 0.5em 0.2em" }),
+  meta: css({ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.3em 0.75em" }),
   status: css({
     display: "block",
     fontSize: "0.95em",
@@ -167,7 +151,12 @@ const styles = {
     textWrap: "balance",
   }),
 
-  lights: css({ display: "grid", flex: "none", [narrow]: { gap: "0.3em" } }),
+  lights: css({
+    display: "grid",
+    flex: "none",
+    [narrow]: { gap: "0.3em" },
+    [sideways]: { flex: "0 1 19.3em" },
+  }),
   colors: css({
     display: "flex",
     alignItems: "center",
@@ -196,6 +185,7 @@ const styles = {
     maxWidth: "100%",
     height: "2.6em",
     borderRadius: "50%",
+    [byFinger]: { minHeight: "44px" },
   }),
   dot: css({
     ":where(input:checked) + &": { scale: 1.22 },
@@ -204,36 +194,22 @@ const styles = {
 
   change: css({ display: "grid", gap: "1.1em", width: "100%", padding: "0.5em 0.6em 0.3em" }),
   placing: css({ width: "100%" }),
-  field: css({ display: "grid", gap: "0.25em" }),
+  field: css({ display: "grid", gap: "0.4em" }),
   question: css(question),
+  /** As large as his name is otherwise. */
   nameInput: css({
-    width: "100%",
-    padding: "0 0 0.12em",
-    border: 0,
-    borderBottom: "1px solid light-dark(rgb(0 0 0 / 0.25), rgb(255 255 255 / 0.25))",
-    borderRadius: 0,
-    outline: 0,
-    background: "none",
+    padding: "0.1em 0.45em 0.16em",
+    borderRadius: "0.45em",
     fontSize: "1.9em",
     fontWeight: 300,
     letterSpacing: "-0.04em",
-    "&:focus": { borderColor: "currentColor" },
-    "&::placeholder": { color: "var(--muted-foreground)", opacity: 0.8 },
   }),
   end: css({
     display: "flex",
     alignItems: "center",
-    justifyContent: "flex-end",
-    gap: "1em",
-    [narrow]: { flexWrap: "wrap" },
+    justifyContent: "space-between",
+    gap: "0.6em",
   }),
-  sure: css({
-    flex: 1,
-    textWrap: "pretty",
-    "& > span": { display: "block", color: "var(--secondary-foreground)" },
-    [narrow]: { flexBasis: "100%" },
-  }),
-  first: css({ marginRight: "auto" }),
 
   nobody: css({
     position: "absolute",
@@ -257,6 +233,7 @@ const styles = {
 export function Room(handle: Handle<{ boopler: Boopler; isOpen: boolean }>) {
   let isChanging = false;
   let isSure = false;
+  let removal: HTMLButtonElement | undefined;
   let isAtShortcuts = false;
   /** Somebody looks for the right spot of their own picture. */
   let isPlacing = false;
@@ -381,7 +358,7 @@ export function Room(handle: Handle<{ boopler: Boopler; isOpen: boolean }>) {
         {hint && (
           <output mix={styles.hint}>
             {hint.says}
-            <button type="button" mix={[button({ variant: "link" }), opens(hint.at)]}>
+            <button type="button" mix={[button({ variant: "secondary" }), opens(hint.at)]}>
               {hint.look}
             </button>
           </output>
@@ -410,6 +387,7 @@ export function Room(handle: Handle<{ boopler: Boopler; isOpen: boolean }>) {
                   maxLength={limits.name}
                   placeholder={text.rooms[boopler.room]}
                   mix={[
+                    input(),
                     styles.nameInput,
                     ref((node: HTMLInputElement) => node.focus()),
                     on("change", (event) => change({ name: event.currentTarget.value })),
@@ -417,79 +395,74 @@ export function Room(handle: Handle<{ boopler: Boopler; isOpen: boolean }>) {
                 />
               </label>
               <Where boopler={boopler} isTaking={isTaking} />
-              {refusal && <output mix={warning}>{text.refusals[refusal]}</output>}
-              <div mix={styles.end}>
-                {/* Without keys, the button under the finger would turn into another one, and the browser would press that. */}
-                {isSure && (
-                  <p key="sure" mix={styles.sure}>
-                    {him.isSure}
-                  </p>
-                )}
-                {isSure ? (
+              {refusal && (
+                <output>
+                  <Wrong>{text.refusals[refusal]}</Wrong>
+                </output>
+              )}
+              {/* Without keys, the button under the finger would turn into another one, and the browser would press that. */}
+              {isSure ? (
+                <Question
+                  key="sure"
+                  says={him.isSure}
+                  keep={him.keep}
+                  does={him.remove}
+                  icon={<BinIcon />}
+                  onKeep={(byKeyboard) => {
+                    open(true);
+                    if (byKeyboard) handle.queueTask(() => removal?.focus());
+                  }}
+                  onDo={() => void act({ do: "remove", id: boopler.id })}
+                />
+              ) : (
+                <div key="end" mix={styles.end}>
                   <button
-                    key="keep"
-                    type="button"
-                    mix={[button({ variant: "link" }), on("click", () => open(true))]}
-                  >
-                    {him.keep}
-                  </button>
-                ) : (
-                  <button
-                    key="ask"
                     type="button"
                     mix={[
-                      button({ variant: "link" }),
-                      styles.first,
+                      button({ variant: "secondary" }),
+                      ref((node: HTMLButtonElement) => {
+                        removal = node;
+                      }),
                       on("click", () => {
                         isSure = true;
                         void handle.update();
                       }),
                     ]}
                   >
+                    <BinIcon />
                     {him.remove}
                   </button>
-                )}
-                {isSure ? (
-                  <button
-                    key="remove"
-                    type="button"
-                    mix={[button(), on("click", () => void act({ do: "remove", id: boopler.id }))]}
-                  >
-                    {him.remove}
-                  </button>
-                ) : (
-                  <button key="done" type="submit" mix={button()}>
+                  <button type="submit" mix={button()}>
+                    <CheckIcon />
                     {him.done}
                   </button>
-                )}
-              </div>
+                </div>
+              )}
             </form>
           )}
           {isClosed && (
             <div key="who" mix={styles.who}>
-              <button
-                type="button"
-                title={him.change}
-                aria-label={`${called}, ${him.edit}`}
-                mix={[styles.name, on("click", () => open(true))]}
-              >
-                <span mix={styles.called}>
-                  <strong>{called}</strong>
-                  <span mix={styles.edit}>
-                    <PencilIcon />
-                    {him.edit}
-                  </span>
-                </span>
-              </button>
-              <div mix={styles.meta}>
+              <div mix={styles.title}>
+                <strong>{called}</strong>
                 <span aria-live="polite" mix={styles.meta}>
                   {primary && <small mix={styles.status}>{primary}</small>}
                   {boopler.battery && <BatteryReadout battery={boopler.battery} text={him} />}
                 </span>
+              </div>
+              <div mix={styles.acts}>
+                <button
+                  type="button"
+                  title={him.change}
+                  aria-label={`${called}, ${him.edit}`}
+                  mix={[button({ variant: "secondary" }), on("click", () => open(true))]}
+                >
+                  <PencilIcon />
+                  {him.edit}
+                </button>
                 <button
                   type="button"
                   mix={[
-                    styles.edit,
+                    button({ variant: "secondary" }),
                     on("click", () => {
                       isAtShortcuts = true;
                       void handle.update();
@@ -562,6 +535,7 @@ export function EmptyRoom(handle: Handle<{ isOpen: boolean }>) {
           <h1 mix={styles.nobodyTitle}>{text.him.nobody}</h1>
           <p mix={styles.nobodyLine}>{text.him.nobodyLine}</p>
           <button type="button" mix={[button(), on("click", () => void act({ do: "add" }))]}>
+            <PlusIcon />
             {text.add}
           </button>
         </div>

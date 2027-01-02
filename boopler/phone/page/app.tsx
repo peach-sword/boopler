@@ -1,5 +1,6 @@
 import { css, on, type Handle } from "remix/component";
 
+import { button } from "#remixcn/ui/button.tsx";
 import { batteryLabel, BatteryReadout, lowBatteryDot } from "../../app/actions/public/battery.tsx";
 import { PlusIcon } from "../../app/actions/public/icons.tsx";
 import { Light } from "../../app/actions/public/light.tsx";
@@ -93,21 +94,6 @@ const styles = {
     fontSize: "0.86em",
     lineHeight: 1.25,
   }),
-  refresh: css({
-    display: "inline-flex",
-    flex: "none",
-    alignItems: "center",
-    gap: "0.35em",
-    padding: "0.26em 0.72em 0.28em 0.58em",
-    borderRadius: "2em",
-    background: "var(--accent)",
-    color: "var(--secondary-foreground)",
-    fontSize: "0.86em",
-    boxShadow: "var(--shadow-xs)",
-    transition: "color 160ms ease",
-    "&:hover": { color: "var(--foreground)" },
-    "& > svg": { width: "0.95em", height: "0.95em", flex: "none" },
-  }),
   others: css({ display: "flex", gap: "0.4em", marginRight: "auto" }),
   other: css({
     display: "block",
@@ -155,10 +141,13 @@ function Home(
               <button
                 type="button"
                 aria-label={`${text.him.checkBattery}, ${name}`}
-                mix={[styles.refresh, on("click", () => act({ do: "check", id: boopler.id }))]}
+                mix={[
+                  button({ variant: "secondary" }),
+                  on("click", () => act({ do: "check", id: boopler.id })),
+                ]}
               >
                 <RefreshIcon />
-                <span>{boopler.battery ? text.him.refreshBattery : text.him.checkBattery}</span>
+                {boopler.battery ? text.him.refreshBattery : text.him.checkBattery}
               </button>
             </div>
             {ageLine && <span mix={styles.batteryAge}>{ageLine}</span>}

@@ -5,6 +5,7 @@ import { button } from "#remixcn/ui/button.tsx";
 import type { Adding as Step, Quarters } from "../../../../shared/adding/steps.ts";
 import type { Texts } from "../../locales/en.ts";
 import { colors, rooms, type Boopler, type NewOne } from "../../state.ts";
+import { CheckIcon } from "./icons.tsx";
 import { Light } from "./light.tsx";
 import { act } from "./live.ts";
 import { inRoom, large, narrow, onWall, panelStyles, roomStyles, view } from "./looks.ts";
@@ -28,9 +29,9 @@ const buttons: Styles = {
   display: "flex",
   flex: "none",
   alignItems: "center",
-  gap: "1em",
+  justifyContent: "flex-end",
+  gap: "0.6em",
   padding: "0 0.35em",
-  [narrow]: { justifyContent: "space-between" },
 };
 
 export const styles = {
@@ -208,7 +209,7 @@ export function Adding(handle: Handle<{ adding: NewOne }>) {
                 key="is-dark"
                 type="button"
                 mix={[
-                  button({ variant: "link" }),
+                  button({ variant: "secondary" }),
                   on("click", () => void act({ do: "looks-like", quarters: 0 })),
                 ]}
               >
@@ -233,7 +234,7 @@ export function Adding(handle: Handle<{ adding: NewOne }>) {
               <button
                 key="none-of-them"
                 type="button"
-                mix={[button({ variant: "outline" }), on("click", () => compared(0))]}
+                mix={[button({ variant: "secondary" }), on("click", () => compared(0))]}
               >
                 {text.adding.noneOfThem}
               </button>
@@ -245,7 +246,7 @@ export function Adding(handle: Handle<{ adding: NewOne }>) {
                 key="no"
                 type="button"
                 mix={[
-                  button({ variant: "link" }),
+                  button({ variant: "secondary" }),
                   on("click", () => void act({ do: "stop-adding" })),
                 ]}
               >
@@ -256,6 +257,7 @@ export function Adding(handle: Handle<{ adding: NewOne }>) {
                 type="button"
                 mix={[button(), on("click", () => void act({ do: "add" }))]}
               >
+                <CheckIcon />
                 {text.adding.yes}
               </button>
             </div>
@@ -266,7 +268,7 @@ export function Adding(handle: Handle<{ adding: NewOne }>) {
                 key="never-mind"
                 type="button"
                 mix={[
-                  button({ variant: "link" }),
+                  button({ variant: "secondary" }),
                   on("click", () => void act({ do: "stop-adding" })),
                 ]}
               >

@@ -4,6 +4,7 @@ import { visuallyHidden } from "#remixcn/lib/styles.ts";
 import { defineChangeEvent } from "#remixcn/lib/state.ts";
 import { button } from "#remixcn/ui/button.tsx";
 import type { Boopler, Spot } from "../../state.ts";
+import { CheckIcon, PictureIcon } from "./icons.tsx";
 import { act } from "./live.ts";
 import { behind, large, narrow, onWall } from "./looks.ts";
 import { pageOf } from "./shared.tsx";
@@ -265,11 +266,13 @@ export function Placing(handle: Handle<{ isTaking: boolean }>) {
           </small>
         </p>
         <div mix={styles.end}>
-          <label mix={[button({ variant: "link" }), styles.other]}>
+          <label mix={[button({ variant: "secondary" }), styles.other]}>
             <input disabled={isTaking} mix={[pictureInput(), styles.unseen]} />
+            <PictureIcon />
             {isTaking ? him.connecting : own.other}
           </label>
           <button type="submit" mix={button()}>
+            <CheckIcon />
             {him.done}
           </button>
         </div>

@@ -16,6 +16,12 @@ import type { Picture } from "./picture-types.ts";
 
 /** In a narrow window, the Booplers are a row of tiles above the wall. */
 export const narrow = "@media (max-width: 56rem)";
+/** A phone held upright. Sideways, there's no height to spare for a second row of buttons. */
+export const upright = "@media (max-width: 56rem) and (min-height: 30rem)";
+/** So narrow that a button doesn't fit beside a text. */
+export const slim = "@media (max-width: 36rem)";
+/** A finger needs more room than a mouse. */
+export const byFinger = "@media (pointer: coarse)";
 
 /** For screen readers only. */
 export const unseen = css(visuallyHidden);
@@ -67,29 +73,83 @@ export const columns = css({
   [narrow]: { gridTemplateColumns: "minmax(0, 1fr)", gap: "2em" },
 });
 
+/** How far a text is away from the edge of the surface that it lies on, and how round that is. */
+export const inset = "1.1em";
+export const round = "1.15em";
+
+/** A soft surface for everything about one thing, such as a service, or what somebody has said. */
+export const surface: Styles = { borderRadius: round, backgroundColor: "var(--soft-sm)" };
+
 /** For a row that needs something of its own, with `mergeStyles()`. */
 export const rowStyles: Styles = {
+  position: "relative",
   display: "flex",
   alignItems: "center",
   gap: "0.9em",
   width: "100%",
-  minHeight: "4.4em",
+  minHeight: "3.9em",
   padding: "0.6em 0",
   textAlign: "start",
-  [narrow]: { minHeight: "3.4em" },
+  [narrow]: { minHeight: "3.5em" },
 };
 
-/** A list with a line above each of its rows. */
+/** One can press the whole row, and not only its name. It says so when somebody points at it, and its text lies above that. */
+export const wholeRow: Styles = {
+  cursor: "pointer",
+  "&::before": {
+    content: '""',
+    position: "absolute",
+    inset: `0 -${inset}`,
+    borderRadius: round,
+    transition: "background-color 140ms ease",
+  },
+  "& > b": { position: "relative" },
+  "@media (hover: hover)": { "&:hover::before": { backgroundColor: "var(--soft-sm)" } },
+  // Remix writes what's in `@media` last, so this has to weigh more.
+  "&&:active::before": { backgroundColor: "var(--soft-md)" },
+};
+
+/** A list with a soft surface for each of its rows. */
 export const rows = {
-  list: css({ marginTop: "1.7em" }),
-  item: css({
-    borderTop: "1px solid var(--border)",
-    color: "var(--muted-foreground)",
-    transition: "color 300ms ease",
-    "&[data-free]": { color: "var(--secondary-foreground)" },
-    "&[data-on]": { color: "var(--foreground)" },
+  list: css({
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr)",
+    gap: "0.5em",
+    marginTop: "1.7em",
   }),
-  row: css(rowStyles),
+  item: css({
+    ...surface,
+    padding: `0 ${inset}`,
+    transition: "color 300ms ease",
+    // It can't be used right now.
+    "&[data-off]": { color: "var(--muted-foreground)" },
+  }),
+  row: css(
+    mergeStyles(rowStyles, {
+      // The switch lies above what opens the row.
+      "& > input": { zIndex: 1 },
+      // The arrow at its end turns around while it's open.
+      "& > svg": {
+        flex: "none",
+        width: "1.3em",
+        height: "1.3em",
+        margin: "0 -0.15em 0 -0.5em",
+        color: "var(--muted-foreground)",
+        transition: "rotate 200ms ease",
+      },
+      "& > [aria-expanded='true'] ~ svg": { rotate: "180deg" },
+    }),
+  ),
+  /** The button with its name, which opens it. */
+  opener: css(
+    mergeStyles(wholeRow, {
+      flex: 1,
+      minWidth: 0,
+      textAlign: "start",
+      "&:focus-visible": { outline: "none" },
+      "&:focus-visible::before": { outline: "2px solid var(--ring)" },
+    }),
+  ),
   name: css({
     marginRight: "auto",
     fontSize: "1.2em",
@@ -114,18 +174,16 @@ export const rows = {
   }),
 };
 
-/** What belongs to a row begins below its name. On a phone, a tray or a plate needs the room, so it's as wide as the lines between the rows. */
-export const across: Styles = {
-  width: "100%",
-  [narrow]: { width: "calc(100% + 2.25em)", marginLeft: "-2.25em" },
-};
-
-/** What went wrong. It keeps its line, so nothing jumps when it comes. */
-export const warning = css({
-  minHeight: "1.3em",
-  marginTop: "0.8em",
-  color: "var(--destructive)",
+/** What something is, such as "Not yet". It's small, so nobody takes it for a button. */
+export const tag = css({
+  color: "var(--muted-foreground)",
+  fontSize: "0.88em",
+  letterSpacing: "-0.01em",
+  whiteSpace: "nowrap",
 });
+
+/** For what went wrong. It keeps its line, so nothing jumps when it comes. */
+export const warning = css({ minHeight: "1.3em", marginTop: "0.8em" });
 
 /** One field with its button beside it, such as for a key, and a line below both. */
 export const keyForm = {
@@ -157,13 +215,24 @@ export const choice = {
     cursor: "pointer",
     "&:has(:focus-visible)": { outline: "2px solid var(--ring)" },
   } satisfies Styles,
-  /** The one that counts lies on a small plate. */
-  plate: {
+  /** It lies on a soft surface, and the one that counts on a bright one with a line around it. */
+  surface: {
+    display: "flex",
+    alignItems: "center",
+    gap: "0.6em",
+    minHeight: "2.3em",
+    backgroundColor: "var(--soft-sm)",
+    transition: "background-color 140ms ease, box-shadow 140ms ease, color 140ms ease",
+    "&:has(:disabled)": { opacity: 0.45, "& > input": { cursor: "default" } },
     "&:has(:checked)": {
-      background: "var(--accent)",
-      color: "var(--accent-foreground)",
-      boxShadow: "var(--shadow-xs)",
+      backgroundColor: "var(--plate)",
+      color: "var(--foreground)",
+      boxShadow: "inset 0 0 0 1.5px var(--foreground)",
     },
+    "@media (hover: hover)": {
+      "&:hover:not(:has(:checked, :disabled))": { backgroundColor: "var(--soft-md)" },
+    },
+    [byFinger]: { minHeight: "44px" },
   } satisfies Styles,
   input: css({
     position: "absolute",
@@ -176,26 +245,28 @@ export const choice = {
   }),
 };
 
-/** Where people pick one of several. The one that counts lies on a plate in there. */
-export const tray: Styles = {
-  background: "var(--muted)",
-  boxShadow: "inset 0 0 0 1px var(--border)",
-};
-
-/** Shows more below it. Its arrow turns around while that's open. */
-export const opener: Styles = {
-  display: "flex",
-  alignItems: "center",
-  gap: "0.3em",
-  textAlign: "start",
-  "& > svg": {
-    width: "1.2em",
-    height: "1.2em",
-    flex: "none",
+/** Shows more below it, in the browser's own way, but with our arrow. */
+export const unfolds: Styles = {
+  "& > summary": {
+    display: "flex",
+    alignItems: "center",
+    gap: "0.25em",
+    width: "max-content",
+    minHeight: "2.3em",
+    color: "var(--foreground)",
+    listStyle: "none",
+    cursor: "pointer",
+    [byFinger]: { minHeight: "44px" },
+  },
+  "& > summary::-webkit-details-marker": { display: "none" },
+  "& > summary > svg": {
+    width: "1.25em",
+    height: "1.25em",
     color: "var(--muted-foreground)",
     transition: "rotate 200ms ease",
   },
-  "&[aria-expanded='true'] > svg": { rotate: "180deg" },
+  "&[open] > summary > svg": { rotate: "180deg" },
+  "@media (hover: hover)": { "& > summary:hover > svg": { color: "var(--foreground)" } },
 };
 
 /** Something new comes from below. */
@@ -206,7 +277,7 @@ export const arrives: Styles = {
   },
 };
 
-/** How much of a download is here. What's still missing has the color of a tray, so inside one, it needs another in `--missing`. */
+/** How much of a download is here. */
 export const bar = css({
   display: "block",
   width: "100%",
@@ -215,8 +286,8 @@ export const bar = css({
   borderRadius: "1em",
   overflow: "hidden",
   appearance: "none",
-  backgroundColor: "var(--missing, var(--muted))",
-  "&::-webkit-progress-bar": { backgroundColor: "var(--missing, var(--muted))" },
+  backgroundColor: "var(--soft-md)",
+  "&::-webkit-progress-bar": { backgroundColor: "transparent" },
   "&::-webkit-progress-value": { backgroundColor: "var(--primary)" },
   "&::-moz-progress-bar": { backgroundColor: "var(--primary)" },
 });
@@ -469,8 +540,12 @@ export const panelStyles: Styles = {
   boxShadow: "var(--shadow-md)",
   // The quiet texts would be too weak on a picture.
   "--muted-foreground": "var(--secondary-foreground)",
-  // A long list must not reach beyond the window.
-  "&[data-open]": { maxHeight: "calc(100% - 2em)", overflow: "hidden auto" },
+  // A long list must not reach beyond the window. In a low one, nobody could scroll to the top of something that's only centered.
+  "&[data-open]": {
+    alignItems: "safe center",
+    maxHeight: "calc(100% - 2em)",
+    overflow: "hidden auto",
+  },
   // Nobody knows how dark or bright people's own picture is, and one has to be able to read on it.
   "&[data-own]": { background: "light-dark(rgb(255 255 255 / 0.74), rgb(38 36 33 / 0.7))" },
   [narrow]: {

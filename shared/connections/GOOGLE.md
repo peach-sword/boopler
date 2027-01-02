@@ -290,7 +290,7 @@ About two minutes, with English menus, and unlisted on YouTube. Use a new Google
 appointments.
 
 1. boopler.ai, with name and logo.
-2. The Boopler's page: "Connections", a click on "Google Calendar", the sentence, and "Continue with Google".
+2. The Boopler's page: "Connections", a click on "Connect" at "Google Calendar", the sentence, and "Continue with Google".
 3. Google's sign-in. Stay on the page with the permissions for five seconds. The name "Boopler" and both
    permissions have to be readable. Click into the address bar, so the `client_id` can be seen.
 4. Tick both permissions and say yes. The Boopler's page shows the calendar as connected.

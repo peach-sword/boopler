@@ -3,9 +3,22 @@ import { css, Fragment, on, ref, type Handle } from "remix/component";
 import { button } from "#remixcn/ui/button.tsx";
 import type { Texts } from "../../locales/en.ts";
 import type { Said } from "../../state.ts";
+import { BinIcon } from "./icons.tsx";
 import { serviceName } from "./links.tsx";
 import { act } from "./live.ts";
-import { arrives, heading, mini, narrow, sheet, view } from "./looks.ts";
+import {
+  arrives,
+  byFinger,
+  heading,
+  inset,
+  tag,
+  mini,
+  narrow,
+  sheet,
+  surface,
+  view,
+} from "./looks.ts";
+import { Question } from "./question.tsx";
 import { pageOf } from "./shared.tsx";
 import { nameOf } from "./side.tsx";
 
@@ -43,20 +56,15 @@ function dayName(at: string, { htmlLang, said }: Texts) {
 }
 
 const styles = {
+  /** The sentence belongs to the heading, and the button stands apart from both. */
   header: css({
     display: "flex",
     flexWrap: "wrap",
-    alignItems: "baseline",
+    alignItems: "center",
     justifyContent: "space-between",
-    gap: "0.5em 2em",
+    gap: "0.9em 2em",
   }),
-  forget: css({
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "baseline",
-    gap: "0.4em 0.9em",
-    color: "var(--muted-foreground)",
-  }),
+  here: css({ marginTop: "0.5em", color: "var(--muted-foreground)" }),
   nothing: css({ marginTop: "1.6em", color: "var(--muted-foreground)", fontSize: "1.15em" }),
   day: css({
     margin: "1.9em 0 0.5em",
@@ -64,21 +72,15 @@ const styles = {
     fontSize: "1em",
     fontWeight: 400,
   }),
+  entries: css({ display: "grid", gap: "0.5em" }),
   entry: css({
+    ...surface,
+    ...arrives,
     display: "grid",
     gridTemplateColumns: "4em 2.6em minmax(0, 1fr) auto",
     alignItems: "start",
-    padding: "0.95em 0",
-    borderTop: "1px solid var(--border)",
-    ...arrives,
-    "@media (hover: hover) and (pointer: fine)": {
-      "--forget-opacity": 0,
-      "&:hover, &:focus-within": { "--forget-opacity": 1 },
-    },
-    [narrow]: {
-      gridTemplateColumns: "3.6em 2em minmax(0, 1fr)",
-      rowGap: "0.5em",
-    },
+    padding: `0.95em ${inset}`,
+    [narrow]: { gridTemplateColumns: "3.6em 2em minmax(0, 1fr)", rowGap: "0.5em" },
   }),
   time: css({
     paddingTop: "0.3em",
@@ -103,40 +105,18 @@ const styles = {
     fontWeight: 400,
     letterSpacing: "-0.015em",
   }),
+  /** What he did it with, and the way to forget it. */
   meta: css({
     display: "flex",
-    flexWrap: "wrap",
-    alignItems: "baseline",
+    alignItems: "center",
     justifyContent: "flex-end",
-    gap: "0.2em 0.55em",
-    margin: "0.4em 0 0 1.5em",
-    color: "var(--muted-foreground)",
-    fontSize: "1em",
-    [narrow]: { gridColumn: 3, gridRow: 1, margin: "0.3em 0 0" },
+    gap: "0.5em",
+    margin: "-0.1em 0 0 1.2em",
+    "& > button": { margin: "-0.2em -0.3em -0.2em 0" },
+    [narrow]: { gridColumn: 3, gridRow: 1, margin: 0 },
+    [byFinger]: { "& > button": { margin: "-0.5em -0.5em -0.5em 0" } },
   }),
-  used: css({ fontSize: "1em" }),
-  forgetOne: css({
-    padding: "0.2em 0.45em 0.25em",
-    margin: "-0.2em -0.45em -0.25em 0",
-    opacity: "var(--forget-opacity, 1)",
-    "@media (pointer: coarse)": { minHeight: "2.75em", margin: "-0.65em -0.45em -0.2em 0" },
-  }),
-  confirm: css({
-    gridColumn: "3 / -1",
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "baseline",
-    gap: "0.4em 0.9em",
-    marginTop: "0.7em",
-    color: "var(--muted-foreground)",
-    ...arrives,
-    [narrow]: {
-      gridColumn: "1 / -1",
-      gap: "0.4em 0.55em",
-      "& > button[data-variant='default']": { paddingInline: "0.9em" },
-      "& > button[data-variant='link']": { paddingInline: "0.2em" },
-    },
-  }),
+  sure: css({ gridColumn: "3 / -1", marginTop: "0.7em", [narrow]: { gridColumn: "1 / -1" } }),
 };
 
 const focusNow = (node: Element | null | undefined) => {
@@ -235,62 +215,48 @@ export function SaidList(handle: Handle<{ isOpen: boolean }>) {
         ]}
       >
         <header mix={styles.header}>
-          <h1
-            tabIndex={-1}
-            mix={[
-              heading,
-              ref((node: HTMLHeadingElement) => {
-                headingNode = node;
-              }),
-            ]}
-          >
-            {text.menu.said}
-          </h1>
-          {said.length > 0 && (
-            <p mix={styles.forget}>
-              {isSure ? (
-                <Fragment>
-                  <span>{text.said.isSure}</span>
-                  <button
-                    key="keep-all"
-                    type="button"
-                    mix={[
-                      button({ variant: "link" }),
-                      ref(focusNow),
-                      on("click", (event) => askAll(false, event.detail === 0)),
-                    ]}
-                  >
-                    {text.said.keep}
-                  </button>
-                  <button
-                    key="forget-all"
-                    type="button"
-                    mix={[button(), on("click", (event) => confirmAll(event.detail === 0))]}
-                  >
-                    {text.said.forget}
-                  </button>
-                </Fragment>
-              ) : (
-                <Fragment>
-                  {text.said.here}
-                  <button
-                    key="ask-all"
-                    type="button"
-                    data-forget-all=""
-                    mix={[button({ variant: "link" }), on("click", () => askAll(true))]}
-                  >
-                    {text.said.forget}
-                  </button>
-                </Fragment>
-              )}
-            </p>
-          )}
+          <div>
+            <h1
+              tabIndex={-1}
+              mix={[
+                heading,
+                ref((node: HTMLHeadingElement) => {
+                  headingNode = node;
+                }),
+              ]}
+            >
+              {text.menu.said}
+            </h1>
+            {said.length > 0 && <p mix={styles.here}>{text.said.here}</p>}
+          </div>
+          {said.length > 0 &&
+            (isSure ? (
+              <Question
+                key="sure"
+                says={text.said.isSure}
+                keep={text.said.keep}
+                does={text.said.forget}
+                icon={<BinIcon />}
+                onKeep={(byKeyboard) => askAll(false, byKeyboard)}
+                onDo={confirmAll}
+              />
+            ) : (
+              <button
+                key="ask-all"
+                type="button"
+                data-forget-all=""
+                mix={[button({ variant: "secondary" }), on("click", () => askAll(true))]}
+              >
+                <BinIcon />
+                {text.said.forget}
+              </button>
+            ))}
         </header>
         {said.length === 0 && <p mix={styles.nothing}>{text.said.nothing}</p>}
         {[...days].map(([day, entries]) => (
           <Fragment key={day}>
             <h2 mix={styles.day}>{day}</h2>
-            <ol>
+            <ol mix={styles.entries}>
               {entries.map((entry) => {
                 let { at, boopler: id, done, id: key, isRunning, said: asked } = entry;
                 let boopler = booplers.find((one) => one.id === id);
@@ -326,48 +292,35 @@ export function SaidList(handle: Handle<{ isOpen: boolean }>) {
                       </small>
                     </p>
                     <div mix={styles.meta}>
-                      {used && <small mix={styles.used}>{used}</small>}
+                      {used && <small mix={tag}>{used}</small>}
                       <button
                         key={`ask-${key}`}
                         type="button"
                         data-forget-entry={key}
                         aria-label={label}
+                        title={text.said.forgetOne}
                         style={isAsking ? { visibility: "hidden" } : undefined}
                         mix={[
-                          button({ variant: "link" }),
-                          styles.forgetOne,
+                          button({ variant: "ghost", size: "icon" }),
                           on("click", () => askOne(key)),
                         ]}
                       >
-                        {text.said.forgetOne}
+                        <BinIcon />
                       </button>
                     </div>
                     {isAsking && (
-                      <p key={`sure-${key}`} mix={styles.confirm}>
-                        <span>{text.said.isSureOne}</span>
-                        <button
-                          key={`keep-${key}`}
-                          type="button"
-                          mix={[
-                            button({ variant: "link" }),
-                            ref(focusNow),
-                            on("click", (event) => askOne(undefined, event.detail === 0)),
-                          ]}
-                        >
-                          {text.said.keep}
-                        </button>
-                        <button
-                          key={`forget-${key}`}
-                          type="button"
-                          aria-label={label}
-                          mix={[
-                            button(),
-                            on("click", (event) => confirmOne(key, event.detail === 0)),
-                          ]}
-                        >
-                          {text.said.forgetOne}
-                        </button>
-                      </p>
+                      <div key={`sure-${key}`} mix={styles.sure}>
+                        <Question
+                          says={text.said.isSureOne}
+                          keep={text.said.keep}
+                          does={text.said.forgetOne}
+                          label={label}
+                          icon={<BinIcon />}
+                          atStart
+                          onKeep={(byKeyboard) => askOne(undefined, byKeyboard)}
+                          onDo={(byKeyboard) => confirmOne(key, byKeyboard)}
+                        />
+                      </div>
                     )}
                   </li>
                 );

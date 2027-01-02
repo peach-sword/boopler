@@ -6,7 +6,7 @@ import { isLowBattery, lowBatteryBlinkMs, views, type Boopler, type View } from 
 import { BatteryCompact, lowBatteryDot } from "./battery.tsx";
 import { PlusIcon, viewIcons } from "./icons.tsx";
 import { act } from "./live.ts";
-import { behind, mini, narrow, opens, ringOf, tile } from "./looks.ts";
+import { behind, mini, narrow, opens, ringOf, tile, upright } from "./looks.ts";
 import { pageOf } from "./shared.tsx";
 
 export const nameOf = ({ name, room }: Pick<Boopler, "name" | "room">, text: Texts) =>
@@ -35,7 +35,17 @@ const item: Styles = {
   "& > svg": { flex: "none" },
   [onMac]: { WebkitAppRegion: "no-drag" },
 };
+/** In a narrow window only the pictures are left, but screen readers still say the names. */
+const name: Styles = {
+  flex: "1 1 auto",
+  minWidth: 0,
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+  [narrow]: visuallyHidden,
+};
 
+// On a phone that's held upright, the Booplers stay at the top, and the four other parts are at the bottom, with their names.
 const styles = {
   side: css({
     display: "flex",
@@ -54,29 +64,59 @@ const styles = {
       // Remix writes this rule after the one below, wherever it stands here.
       [onMac]: { paddingTop: "3.4rem" },
     },
+    [upright]: { display: "contents" },
     [onMac]: { paddingTop: "3.4rem", WebkitAppRegion: "drag" },
   }),
-  booplers: css(list),
+  booplers: css(
+    mergeStyles(list, {
+      [upright]: {
+        gridRow: 1,
+        gap: "0.3em",
+        padding: "0.7em 0.7em 0.6em",
+        overflow: "auto hidden",
+        scrollbarWidth: "none",
+        [onMac]: { paddingTop: "3.4rem" },
+      },
+    }),
+  ),
   wall: tile(),
   boopler: css(mergeStyles(item, { padding: "0.42em" })),
   add: tile({ outlineColor: "var(--border)", color: "var(--muted-foreground)" }),
-  more: css(mergeStyles({ marginTop: "auto" }, list)),
+  more: css(
+    mergeStyles({ marginTop: "auto" }, list, {
+      [upright]: {
+        gridRow: 3,
+        display: "grid",
+        gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+        gap: "0.2em",
+        padding: "0.35em 0.6em calc(0.45em + env(safe-area-inset-bottom))",
+      },
+    }),
+  ),
   view: css(
     mergeStyles(item, {
       height: "2.9em",
       padding: "0 0.95em",
       [narrow]: { justifyContent: "center", width: "3.1em", height: "3.54em", padding: 0 },
+      [upright]: { flexDirection: "column", gap: "0.15em", width: "100%", height: "3.4em" },
     }),
   ),
-  /** In a narrow window only the pictures are left, but screen readers still say the names. */
-  name: css({
-    flex: "1 1 auto",
-    minWidth: 0,
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-    [narrow]: visuallyHidden,
-  }),
+  name: css(name),
+  viewName: css(
+    mergeStyles(name, {
+      [upright]: {
+        position: "static",
+        flex: "none",
+        width: "100%",
+        height: "auto",
+        margin: 0,
+        clipPath: "none",
+        fontSize: "0.72em",
+        letterSpacing: "-0.02em",
+        textAlign: "center",
+      },
+    }),
+  ),
   battery: css({
     flex: "none",
     marginLeft: "auto",
@@ -200,7 +240,7 @@ export function Side(handle: Handle<{ now: View }>) {
               <li key={view}>
                 <a href={`/${view}`} aria-current={current(view)} mix={[styles.view, opens(view)]}>
                   <ViewIcon />
-                  <span mix={styles.name}>{text.menu[view]}</span>
+                  <span mix={styles.viewName}>{text.menu[view]}</span>
                 </a>
               </li>
             );

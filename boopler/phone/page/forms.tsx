@@ -98,7 +98,7 @@ export function KeyForm(handle: Handle<{ step: Extract<Step, { is: "key" }> }>) 
           <span>{words.stays}</span>
           <button
             type="button"
-            mix={[button({ variant: "outline" }), on("click", () => open(keyPage))]}
+            mix={[button({ variant: "secondary" }), on("click", () => open(keyPage))]}
           >
             {words.get}
           </button>

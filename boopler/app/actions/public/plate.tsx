@@ -2,10 +2,8 @@ import { css, Fragment, on, type Handle, type RemixNode } from "remix/component"
 
 import type { Styles } from "#remixcn/lib/styles.ts";
 import { MoreIcon } from "./icons.tsx";
-import { across, arrives, bar, narrow, opener, rows, tray } from "./looks.ts";
-
-/** How far the texts are away from its edge. Whatever stands beside a plate in the same tray begins there, too. */
-const inset = "1.1em";
+import { arrives, bar, byFinger, inset, narrow, round, rows } from "./looks.ts";
+import { Wrong } from "./signs.tsx";
 
 /** One thing on the left, which takes all the room, and one on the right. */
 const line: Styles = {
@@ -17,20 +15,19 @@ const line: Styles = {
   "& > :last-child:not(:first-child)": { flex: "none" },
 };
 
-/** A plate always lies in a tray, because on the white sheet, one would hardly see it. What somebody can take instead comes below it. */
+/**
+ * A plate always lies in a tray, because on the white sheet, one would hardly see it. The tray is the soft surface of its row. What somebody can
+ * take instead comes below the plate.
+ */
 export const plateTray = css({
-  ...tray,
   ...arrives,
-  ...across,
-  padding: "0.35em",
-  borderRadius: "1.35em",
+  width: "100%",
   color: "var(--secondary-foreground)",
   textWrap: "pretty",
 });
-const above = css({ padding: `0.65em ${inset} 0.8em`, "&:empty": { display: "none" } });
-const wrongRule = css({ color: "var(--destructive)" });
+const above = css({ padding: "0.65em 0 0.8em", "&:empty": { display: "none" } });
 
-/** One quiet line in the tray, above the plate. If something went wrong, it says that instead. */
+/** One quiet line above the plate. If something went wrong, it says that instead. */
 export function AbovePlate(
   handle: Handle<{ wrong?: string | false | undefined; children?: RemixNode }>,
 ) {
@@ -38,8 +35,8 @@ export function AbovePlate(
     let { children, wrong } = handle.props;
     return (
       <Fragment>
-        <p role="alert" mix={[above, wrongRule]}>
-          {wrong}
+        <p role="alert" mix={above}>
+          {wrong && <Wrong>{wrong}</Wrong>}
         </p>
         <p aria-live="polite" mix={above}>
           {!wrong && children}
@@ -49,20 +46,16 @@ export function AbovePlate(
   };
 }
 
-/** What somebody can take instead, or what's still missing. It's a list below the plate, with a line between all of it. */
-export const belowPlate = css({
-  padding: `0 ${inset}`,
-  "& > li + li": { borderTop: "1px solid var(--border)" },
-});
+/** What somebody can take instead, or what's still missing. It's a list below the plate. */
+export const belowPlate = css({ padding: `0 ${inset}` });
 
 /** For something with a form of its own, instead of `Plate`. */
 export const plate = css({
   // Quiet texts would be too weak on it in dark mode.
   "--muted-foreground": "var(--secondary-foreground)",
   padding: `1em ${inset} 1.1em`,
-  borderRadius: "1em",
-  background: "var(--accent)",
-  boxShadow: "var(--shadow-sm)",
+  borderRadius: round,
+  background: "var(--plate)",
 });
 
 const styles = {
@@ -112,8 +105,10 @@ const styles = {
     [narrow]: {
       gridTemplate: "none",
       "& > div": { ...line, alignItems: "baseline" },
-      "& > div + div": { alignItems: "flex-start" },
-      "& p + *": { alignSelf: "flex-end" },
+      // Its button goes below the text, so that one doesn't become a column of single words.
+      "& > div + div": { flexWrap: "wrap", gap: "0.6em 1em", alignItems: "flex-start" },
+      "& > div + div > :first-child": { flex: "1 1 11em" },
+      "& p + *": { alignSelf: "flex-end", marginLeft: "auto" },
     },
   }),
   /** Its button stands beside the name, and the text gets the whole width. */
@@ -126,7 +121,6 @@ const styles = {
   }),
   /** "0.4 of 1.2 GB" needs a lot of room, so it stands beside the bar and not beside the name. */
   loading: css({
-    "--missing": "var(--border)",
     gridColumn: "1 / -1",
     display: "flex",
     alignItems: "center",
@@ -134,14 +128,26 @@ const styles = {
     marginTop: "0.6em",
   }),
   more: css({
-    ...opener,
+    display: "flex",
+    alignItems: "center",
     justifyContent: "space-between",
+    gap: "0.3em",
     width: "100%",
     padding: "0.95em 0",
-    transition: "color 160ms ease",
-    "&:hover": { color: "var(--foreground)" },
+    color: "var(--foreground)",
+    textAlign: "start",
     // The arrow is smaller than its icon, and ends where the buttons do.
-    "& > svg": { ...(opener["& > svg"] as Styles), marginRight: "-0.3em" },
+    "& > svg": {
+      flex: "none",
+      width: "1.2em",
+      height: "1.2em",
+      marginRight: "-0.3em",
+      color: "var(--muted-foreground)",
+      transition: "rotate 200ms ease",
+    },
+    "&[aria-expanded='true'] > svg": { rotate: "180deg" },
+    "@media (hover: hover)": { "&:hover > svg": { color: "var(--foreground)" } },
+    [byFinger]: { minHeight: "48px" },
   }),
 };
 

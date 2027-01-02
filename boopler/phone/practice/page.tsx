@@ -117,7 +117,7 @@ const styles = {
     justifyItems: "start",
     color: "var(--secondary-foreground)",
   }),
-  links: css({ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "0.3em 1.4em" }),
+  links: css({ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "0.6em" }),
   sheet: css({
     position: "absolute",
     inset: "auto 2.2% 1.1%",
@@ -435,7 +435,7 @@ function Table(handle: Handle) {
               <button
                 key={says}
                 type="button"
-                mix={[button({ variant: "link" }), on("click", does)]}
+                mix={[button({ variant: "secondary" }), on("click", does)]}
               >
                 {says}
               </button>

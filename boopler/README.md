@@ -78,6 +78,15 @@ The page follows [RemixCN](https://remixcn.com), a library of components for Rem
   wants to go to another part of the window sends an event, `OpenEvent`.
 - **Sizes are in `em`,** so everything grows a bit with the window.
 
+Every control follows the same few rules:
+
+- **What people can press, fill in or choose lies on a soft surface** (`--soft-sm` to `--soft-xl` in `app.css`), and there are no lines between things.
+- **The main button is black, and every other one is soft:** `button()` and `button({ variant: "secondary" })`. It says what it does, with an icon in front of most
+  words. Only what leads to another page is underlined.
+- **A switch says whether something is on.** What begins something, such as "Connect", is a button.
+- **What can't be undone asks once more,** right where somebody has clicked (`question.tsx`). What went wrong stands there, too, with a sign (`signs.tsx`).
+- **A finger gets 44 pixels** (`byFinger`).
+
 RemixCN's components are copies in `app/ui/public/`, as the library wants it. Whatever we changed in them says "Ours". The first command
 adds one, and the second only shows what's new in one that we have:
 
@@ -131,7 +140,7 @@ mise exec -- bun run package-for-linux   # out/linux/ with a .deb for Ubuntu and
 
 ## Shortcuts
 
-One press always talks to his AI. On two presses, three, and a long one, people can put something of their own, under "Shortcuts" beside his name. He
+One press always talks to his AI. On two presses, three, and a long one, people can put something of their own, under "Shortcuts" below his name. He
 only says what was pressed, and hears whether it worked ([section 17 of the protocol](../protocol/puck-protocol-v3.md#17-two-presses-three-and-a-long-one)).
 
 - **What's possible comes fresh from the connections** ([`on-press.ts`](../shared/connections/on-press.ts)), each time that somebody opens the page or
@@ -320,8 +329,8 @@ sentence itself, and OpenAI's are files that `scripts/voices.ts` has made once, 
   is: `full` has a lot of it, `empty` has none, and on `slow`, the large one would be slow.
 - **Local AI** can be a program that somebody has open, a file that they've downloaded with one, or a model that he gets for them. He suggests one of them, and that
   one lies on a plate (`local-ai.tsx`). What he's found out about each one is in `local-ai.json` in the profile folder.
-- **What counts lies on a plate, and a plate lies in a tray** (`plate.tsx`): a name with its size, a sentence, one button, and a bar while it's loading. On the white sheet
-  alone, one would hardly see it. All AIs on "Runs on" look like that, also a sign-in and the steps for a key. One quiet line stands above the plate (`AbovePlate`), and
+- **What counts lies on a plate, and a plate lies in a tray** (`plate.tsx`): a name with its size, a sentence, one button, and a bar while it's loading. The tray is the soft
+  surface of its row, because on the white sheet alone, one would hardly see a plate. All AIs on "Runs on" look like that, also a sign-in and the steps for a key. One quiet line stands above the plate (`AbovePlate`), and
   what else there is stands below it (`TrayRow`, `TrayOpener`).
 - **If something else keeps the computer busy** and he gets slow, he looks for a better place once nobody talks to him, at most once an hour.
 

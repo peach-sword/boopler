@@ -292,7 +292,7 @@ export const en = {
     tvAsks:
       "Your TV is asking you right now. Say yes with its remote. After that, your AI hears its name, and what's on.",
     /** The names in its settings, see `LG.md` in `shared/connections`. */
-    tvOn: "To turn it on, he needs “Turn on via Wi-Fi” in the TV's settings. On newer ones, it's called “Wake on LAN”.",
+    tvOn: "To turn it on, he needs “Turn on via Wi-Fi” or “Wake on LAN” in the TV's settings.",
     add: "Add",
     deviceName: "What do you call it?",
     mayUse: "He may use it.",
@@ -338,16 +338,15 @@ export const en = {
     lightsUp: "Switch one on, and it lights up here.",
     /** Whoever allows one also allows this. So don't shorten the second half, see `SHELLY.md` in `shared/connections`. */
     offAtFirst:
-      "Plugs and wall switches are off here until you allow them. “Turn everything off” then means them, too, so leave out the freezer and the router.",
+      "Plugs and wall switches wait for your yes. “Turn everything off” then means them, too, so leave out the freezer and the router.",
     plugsOn:
-      "“Turn everything off” also means plugs and wall switches that are on here. Leave out the freezer and the router if they should stay on.",
-    blindsOff:
-      "Blinds are off here until you allow them, because a garage door looks the same to him.",
+      "“Turn everything off” also means these plugs and wall switches, so leave out the freezer and the router.",
+    blindsOff: "Blinds wait for your yes, because a garage door looks the same to him.",
     blindsNote:
       "A garage door looks the same to him as blinds, so switch it off here if he shouldn't move it.",
     /** Whoever allows one has to know this, see `doors.ts` in `shared/connections/devices`. */
     doorsOff:
-      "What opens a door or a gate is off here until you allow it, because anybody near him could ask for it, also through an open window.",
+      "Doors and gates wait for your yes, because anybody near him can ask for them, also through an open window.",
     doorsNote:
       "Anybody near him can ask to open a door or a gate, also through an open window. Switch it off here if he shouldn't.",
     locked: (count: number) =>
@@ -392,15 +391,16 @@ export const en = {
     permissionTwice: "Your Mac asks you twice, for your contacts and for Messages. Allow both.",
     /** What Apple calls it: https://support.apple.com/102545 */
     smsHelp:
-      "For SMS, switch on “Text Message Forwarding” on your iPhone, under Settings, Apps, Messages. With Messages in iCloud, it's on already.",
+      "For SMS, your iPhone needs “Text Message Forwarding”, under Settings, Apps, Messages.",
     /** He never moves a door there, but these can: "Doors, gates and locks" in the README of `shared/connections`. The place in Home Assistant's own words. */
     mayOpenDoors: "He may also open doors, gates and locks.",
     /** For a device with a code. Below it stands `blindsOff`. */
     mayMove: "He may move the blinds.",
-    doorHelp:
-      "Then anybody near him can ask for it, also through an open window. As long as it's off, he also starts no scene or script that he can't look into. He recognizes a door by its kind or its name there, but a switch called “Garage” is a lamp to him. So take away what he must never open: in Home Assistant, under Settings, Voice assistants, Expose.",
-    doorNote:
-      "Anybody near him can ask for it, also through an open window. If you switch it off here, doors stay shut and he starts no scene or script that he can't look into. He recognizes a door by its kind or its name there, but a switch called “Garage” is a lamp to him. So take away what he must never open: in Home Assistant, under Settings, Voice assistants, Expose.",
+    doorHelp: "Then anybody near him can ask for it, also through an open window.",
+    doorNote: "Anybody near him can ask for it, also through an open window.",
+    /** Below both, because he can't tell such a switch from a lamp, also while doors are off. */
+    hideDoors:
+      "A switch called “Garage” is a lamp to him. So hide what he must never open: in Home Assistant, under Settings, Voice assistants, Expose.",
     again: "Try again",
     failed: {
       "not-found": "Nobody answered there. Is the address right?",

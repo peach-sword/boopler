@@ -6,7 +6,7 @@ import { Adding } from "./adding.tsx";
 import { Leaving } from "./leaving.tsx";
 import { Links } from "./links.tsx";
 import { act, listen } from "./live.ts";
-import { narrow } from "./looks.ts";
+import { narrow, upright } from "./looks.ts";
 import type { Pictures } from "./picture-types.ts";
 import { EmptyRoom, Room } from "./room.tsx";
 import { RunsOn } from "./runs-on.tsx";
@@ -33,6 +33,8 @@ const styles = {
       gridTemplateRows: "auto minmax(0, 1fr)",
       gridTemplateColumns: "minmax(0, 1fr)",
     },
+    // See `side.tsx`, where the last row comes from.
+    [upright]: { gridTemplateRows: "auto minmax(0, 1fr) auto" },
   }),
   main: css({
     position: "relative",
@@ -43,6 +45,7 @@ const styles = {
     overflow: "clip",
     boxShadow: "0 0 0 1px light-dark(rgb(70 58 40 / 0.08), rgb(255 255 255 / 0.05))",
     [narrow]: { margin: "0 0.6em 0.6em", borderRadius: "1.2em" },
+    [upright]: { gridRow: 2, marginBottom: 0 },
   }),
   gone: css({
     position: "absolute",

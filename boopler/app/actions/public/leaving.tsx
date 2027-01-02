@@ -3,6 +3,7 @@ import { on, ref, type Handle } from "remix/component";
 import { button } from "#remixcn/ui/button.tsx";
 import type { Farewell } from "../../state.ts";
 import { styles } from "./adding.tsx";
+import { CheckIcon } from "./icons.tsx";
 import { Light } from "./light.tsx";
 import { act } from "./live.ts";
 import { inRoom, onWall, view } from "./looks.ts";
@@ -46,12 +47,13 @@ export function Leaving(handle: Handle<{ leaving: Farewell }>) {
               <button
                 type="button"
                 mix={[
-                  button(isOver ? {} : { variant: "link" }),
+                  button({ variant: isOver ? "default" : "secondary" }),
                   // The button that was pressed before is gone.
                   ref((node: HTMLButtonElement) => node.focus()),
                   on("click", () => void act({ do: "close-farewell", id })),
                 ]}
               >
+                {isOver && <CheckIcon />}
                 {isOver ? text.him.done : words.later}
               </button>
             </div>

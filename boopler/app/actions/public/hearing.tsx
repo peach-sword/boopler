@@ -1,9 +1,11 @@
-import { Fragment, on, type Handle } from "remix/component";
+import { Fragment, on, type Handle, type RemixNode } from "remix/component";
 
 import { button } from "#remixcn/ui/button.tsx";
 import type { Action, HearingProblem } from "../../state.ts";
+import { AgainIcon, BinIcon, GetIcon, StopIcon } from "./icons.tsx";
 import { TrayRow } from "./plate.tsx";
 import { pageOf } from "./shared.tsx";
+import { Waiting } from "./signs.tsx";
 
 export interface HearingProps {
   isBusy: boolean;
@@ -27,12 +29,18 @@ export function Hearing(handle: Handle<HearingProps>) {
     let words = text.runsOn.hearing;
     let { bytes: sizeOf, soFar } = text.runsOn.local;
     let its = state.runsOn.hearing;
-    let take = (label: string, action: Action, variant: "default" | "secondary" = "secondary") => (
+    let take = (
+      icon: RemixNode,
+      label: string,
+      action: Action,
+      variant: "default" | "secondary" = "secondary",
+    ) => (
       <button
         type="button"
         disabled={isBusy}
         mix={[button({ variant }), on("click", () => run(action))]}
       >
+        {icon}
         {label}
       </button>
     );
@@ -53,15 +61,19 @@ export function Hearing(handle: Handle<HearingProps>) {
               says={words.goesOn}
               loaded={part.done / part.bytes}
             >
-              {take(words.stop, { do: "stop-getting-hearing" })}
+              {take(<StopIcon />, words.stop, { do: "stop-getting-hearing" })}
             </TrayRow>
           );
         case "trying":
-          return <TrayRow key={key} name={name} says={trying} />;
+          return (
+            <TrayRow key={key} name={name} says={trying}>
+              <Waiting />
+            </TrayRow>
+          );
         case "in-use":
           return (
             <TrayRow key={key} name={name} says={used}>
-              {take(words.remove, remove)}
+              {take(<BinIcon />, words.remove, remove)}
             </TrayRow>
           );
         case "too-slow":
@@ -69,7 +81,7 @@ export function Hearing(handle: Handle<HearingProps>) {
         case "too-weak":
           return (
             <TrayRow key={key} name={name} says={`${words.tooWeak} ${words.instead}`}>
-              {take(words.again, get)}
+              {take(<AgainIcon />, words.again, get)}
             </TrayRow>
           );
         default:
@@ -80,7 +92,13 @@ export function Hearing(handle: Handle<HearingProps>) {
               size={sizeOf(part.bytes)}
               says={part.problem ? words.problems[part.problem] : says}
             >
-              {take(part.problem ? words.again : words.get, get, "default")}
+              {/* Without ears, he doesn't hear anything. Better ones are only an offer. */}
+              {take(
+                part.problem ? <AgainIcon /> : <GetIcon />,
+                part.problem ? words.again : words.get,
+                get,
+                key === "small" ? "default" : "secondary",
+              )}
             </TrayRow>
           );
       }

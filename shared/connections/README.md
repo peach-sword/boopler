@@ -378,7 +378,7 @@ looks. The page also says that the AI hears the name of a device and what it's d
 They have no code, so they ask the people in front of them. After that, a TV is a device like all others. What we may do with
 them and until when, how it works, and how to try it: [LG.md](LG.md).
 
-1. **`{ do: "connect", service: "lg-tv" }`** when somebody clicks "LG TV". He looks for TVs that are on and that nobody has added yet.
+1. **`{ do: "connect", service: "lg-tv" }`** when somebody clicks "Connect" at "LG TV". He looks for TVs that are on and that nobody has added yet.
 2. **If there are several,** `connecting()` is at the step `choose`, with their names. Somebody picks one:
    `{ do: "connect", service: "lg-tv", address: id }`.
 3. **The TV asks on its screen,** and `connecting()` is at the step `permission`. After a no, it's `refused`. After two minutes, the TV takes its
@@ -392,7 +392,7 @@ If the TV doesn't let him in any more, the connection is `signed-out`. The same 
 All of them in a home are one connection, because many homes have twenty. For the AI, each one is a device like all others. What we may do with
 them, how he finds them, and how to try it: [SHELLY.md](SHELLY.md).
 
-1. **`{ do: "connect", service: "shelly" }`** when somebody switches the row on. He looks for about three seconds, and then they're there. The
+1. **`{ do: "connect", service: "shelly" }`** when somebody clicks "Connect" at "Shelly". He looks for about three seconds, and then they're there. The
    same call finds new ones later. What people have set stays.
 2. **`items`** has everything that's there: its name, what it is, whether he may use it, and whether it's on. `kinds` only has what he may use, and
    `locked` says how many have a password. Everything but lamps has `isDelicate` and waits for somebody's yes at **"Careful"**; at **"Relaxed"** and

@@ -3,6 +3,7 @@ import { css, Fragment, on, ref, type Handle } from "remix/component";
 import { button } from "#remixcn/ui/button.tsx";
 import { input } from "#remixcn/ui/input.tsx";
 import type { Action, Answer } from "../../state.ts";
+import { CheckIcon, NextIcon } from "./icons.tsx";
 import { plate } from "./plate.tsx";
 import { pageOf } from "./shared.tsx";
 
@@ -108,6 +109,7 @@ export function OtherChoice(handle: Handle<OtherChoiceProps>) {
           </Fragment>
         )}
         <button type="submit" disabled={handle.props.isBusy} mix={[button(), styles.send]}>
+          {models ? <CheckIcon /> : <NextIcon />}
           {models ? words.use : words.next}
         </button>
       </form>

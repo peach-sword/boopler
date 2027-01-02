@@ -2,8 +2,11 @@ import { css, on, ref, type Handle, type RemixNode } from "remix/component";
 
 import { button } from "#remixcn/ui/button.tsx";
 import type { Action, FoundAi, OwnAi } from "../../state.ts";
+import { AgainIcon, CheckIcon, GetIcon, StopIcon } from "./icons.tsx";
+import { tag } from "./looks.ts";
 import { AbovePlate, belowPlate, Plate, plateTray, TrayOpener, TrayRow } from "./plate.tsx";
 import { comesIntoView, pageOf, type Shared } from "./shared.tsx";
+import { Waiting } from "./signs.tsx";
 
 const styles = {
   now: css({ fontStyle: "normal" }),
@@ -27,7 +30,8 @@ interface Shown {
   /** Without `whose`, the first sentence says that. */
   says: string;
   bytes?: number | undefined;
-  /** What its button says, and what happens then. */
+  /** What's on its button, and what happens then. */
+  icon: RemixNode;
   label: string;
   action: Action;
 }
@@ -69,6 +73,7 @@ export function LocalChoice(handle: Handle<LocalChoiceProps>) {
         !staysHere && words()[runsThem ? "others" : "cantTell"],
       ),
       bytes,
+      icon: <CheckIcon />,
       label: words().use,
       action: { do: "use-local", id },
     };
@@ -92,6 +97,7 @@ export function LocalChoice(handle: Handle<LocalChoiceProps>) {
       whose: words().by(maker),
       says: sentences(isSecond && words().byToo(maker), isHere ? words().isHere : offer),
       bytes,
+      icon: isHere ? <CheckIcon /> : <GetIcon />,
       label: isHere ? words().use : words().get,
       action: { do: "use-local", id },
     };
@@ -105,13 +111,15 @@ export function LocalChoice(handle: Handle<LocalChoiceProps>) {
       : words().asleep(program),
     whose: "",
     says: words().open(program),
+    icon: <AgainIcon />,
     label: words().lookAgain,
     action: { do: "find-local" },
   });
 
-  function take({ action, id, label, name }: Shown, variant: "default" | "secondary") {
+  function take({ action, icon, id, label, name }: Shown, variant: "default" | "secondary") {
     let { ai, local: its } = pageOf(handle).state.runsOn;
-    if (ai === "local" && its.used?.id === id) return <em mix={styles.now}>{words().now}</em>;
+    if (ai === "local" && its.used?.id === id)
+      return <em mix={[styles.now, tag]}>{words().now}</em>;
     return (
       <button
         type="button"
@@ -119,6 +127,7 @@ export function LocalChoice(handle: Handle<LocalChoiceProps>) {
         disabled={handle.props.isBusy}
         mix={[button({ variant }), on("click", () => handle.props.run(action))]}
       >
+        {icon}
         {label}
       </button>
     );
@@ -152,6 +161,7 @@ export function LocalChoice(handle: Handle<LocalChoiceProps>) {
               on("click", () => handle.props.run({ do: "stop-getting-local" })),
             ]}
           >
+            <StopIcon />
             {words().stopGetting}
           </button>
         ) : (
@@ -175,7 +185,12 @@ export function LocalChoice(handle: Handle<LocalChoiceProps>) {
   return (): RemixNode => {
     let { asleep, found, getting, own, pick, problem } = local();
     // Whoever sees one thing first shouldn't lose it to another one a moment later.
-    if (!found && !getting) return <p aria-live="polite">{words().looking}</p>;
+    if (!found && !getting)
+      return (
+        <p aria-live="polite">
+          <Waiting /> {words().looking}
+        </p>
+      );
 
     // What somebody uses already comes first, also if they have to open its program for that.
     let has = [...(found ?? []).map(yours), ...asleep.map(closed)];

@@ -255,7 +255,7 @@ export const de: Texts = {
     whichTv: "Welcher?",
     tvAsks:
       "Dein Fernseher fragt dich gerade. Sag mit seiner Fernbedienung Ja. Danach hört deine KI, wie er heisst und was läuft.",
-    tvOn: "Damit er ihn einschalten kann, erlaub in den Einstellungen des Fernsehers das Einschalten übers WLAN. Bei neueren heisst es «Wake on LAN».",
+    tvOn: "Zum Einschalten braucht er in den Einstellungen des Fernsehers «Wake on LAN» oder das Einschalten übers WLAN.",
     add: "Hinzufügen",
     deviceName: "Wie nennst du es?",
     mayUse: "Er darf es benutzen.",
@@ -297,17 +297,16 @@ export const de: Texts = {
     mayUseThem: "Darf er sie benutzen?",
     lightsUp: "Schalte einen ein, und er leuchtet hier auf.",
     offAtFirst:
-      "Steckdosen und Wandschalter sind hier aus, bis du sie erlaubst. «Mach alles aus» meint sie dann auch, also lass den Tiefkühler und den Router weg.",
+      "Steckdosen und Wandschalter warten auf dein Ja. «Mach alles aus» meint sie dann auch, also lass den Tiefkühler und den Router weg.",
     plugsOn:
-      "«Mach alles aus» meint auch Steckdosen und Wandschalter, die hier an sind. Lass den Tiefkühler und den Router aus, wenn sie an bleiben sollen.",
-    blindsOff:
-      "Jalousien sind hier aus, bis du sie erlaubst, denn ein Garagentor sieht für ihn genauso aus.",
+      "«Mach alles aus» meint auch diese Steckdosen und Wandschalter, also lass den Tiefkühler und den Router weg.",
+    blindsOff: "Jalousien warten auf dein Ja, denn ein Garagentor sieht für ihn genauso aus.",
     blindsNote:
       "Ein Garagentor sieht für ihn genauso aus wie Jalousien. Schalte es hier aus, wenn er es nicht bewegen soll.",
     doorsOff:
-      "Was eine Tür oder ein Tor öffnet, ist hier aus, bis du es erlaubst. Denn jeder in seiner Nähe könnte das verlangen, auch durch ein offenes Fenster.",
+      "Türen und Tore warten auf dein Ja, denn jeder in seiner Nähe kann es verlangen, auch durch ein offenes Fenster.",
     doorsNote:
-      "Jeder in seiner Nähe kann verlangen, dass er eine Tür oder ein Tor öffnet, auch durch ein offenes Fenster. Schalte es hier aus, wenn er das nicht soll.",
+      "Jeder in seiner Nähe kann ein Tor oder eine Tür öffnen lassen, auch durch ein offenes Fenster. Schalte hier aus, was er nicht öffnen soll.",
     locked: (count: number) =>
       count === 1
         ? "Ein weiterer hat ein Passwort, darum kann er ihn nicht benutzen."
@@ -346,13 +345,13 @@ export const de: Texts = {
     permissionTwice:
       "Dein Mac fragt dich zweimal, nach deinen Kontakten und nach der App Nachrichten. Erlaub beides.",
     smsHelp:
-      "Für SMS schalte auf deinem iPhone «SMS-Weiterleitung» ein, unter Einstellungen, Apps, Nachrichten. Mit «Nachrichten in iCloud» ist sie schon an.",
+      "Für SMS braucht dein iPhone «SMS-Weiterleitung», unter Einstellungen, Apps, Nachrichten.",
     mayOpenDoors: "Er darf auch Türen, Tore und Schlösser öffnen.",
     mayMove: "Er darf die Jalousien bewegen.",
-    doorHelp:
-      "Dann kann das jeder in seiner Nähe verlangen, auch durch ein offenes Fenster. Solange es aus ist, startet er auch keine Szenen und Skripte, in die er nicht hineinschauen kann. Eine Tür erkennt er dort an ihrer Art oder am Namen, aber ein Schalter namens «Garage» ist für ihn eine Lampe. Nimm ihm darum weg, was er nie öffnen darf: in Home Assistant unter Einstellungen, Sprachassistenten, Verfügbarkeit.",
-    doorNote:
-      "Jeder in seiner Nähe kann das verlangen, auch durch ein offenes Fenster. Wenn du es hier ausschaltest, bleiben Türen zu, und er startet auch keine Szenen und Skripte, in die er nicht hineinschauen kann. Eine Tür erkennt er dort an ihrer Art oder am Namen, aber ein Schalter namens «Garage» ist für ihn eine Lampe. Nimm ihm darum weg, was er nie öffnen darf: in Home Assistant unter Einstellungen, Sprachassistenten, Verfügbarkeit.",
+    doorHelp: "Dann kann das jeder in seiner Nähe verlangen, auch durch ein offenes Fenster.",
+    doorNote: "Jeder in seiner Nähe kann das verlangen, auch durch ein offenes Fenster.",
+    hideDoors:
+      "Ein Schalter namens «Garage» ist für ihn eine Lampe. Versteck darum vor ihm, was er nie öffnen darf: in Home Assistant unter Einstellungen, Sprachassistenten, Verfügbarkeit.",
     again: "Noch einmal",
     failed: {
       "not-found": "Dort hat niemand geantwortet. Stimmt die Adresse?",

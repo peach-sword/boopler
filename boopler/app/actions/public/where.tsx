@@ -25,10 +25,7 @@ const styles = {
   }),
   room: css({
     ...choice.around,
-    ...choice.plate,
-    display: "flex",
-    alignItems: "center",
-    gap: "0.6em",
+    ...choice.surface,
     padding: "0.3em 0.9em 0.3em 0.3em",
     borderRadius: "0.9em",
   }),

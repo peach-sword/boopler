@@ -50,6 +50,8 @@ const enabled = ':not(:disabled, [aria-disabled="true"])';
 const hovered = (styles: Styles): Styles => ({
   "@media (hover: hover)": { [`&:hover${enabled}`]: styles },
 });
+// Remix writes what's in `@media` last, so this has to weigh more than the look above.
+const pressed = (styles: Styles): Styles => ({ [`&&:active${enabled}`]: styles });
 const expanded = '&[aria-expanded="true"]';
 const inGroup = ':where([data-slot="button-group"]) > &';
 const iconSize = (size: string): Styles => ({
@@ -61,7 +63,7 @@ const iconPadding = (steps: number): Styles => ({
   '&:where(:has([data-icon="inline-end"]))': { paddingInlineEnd: space(steps) },
 });
 
-// Ours: round, as high as its text needs, and in the size of the text around it.
+// Ours: round, and in the size of the text around it. It gives way a little.
 const base: Styles = mergeStyles(
   {
     display: "inline-flex",
@@ -70,18 +72,20 @@ const base: Styles = mergeStyles(
     justifyContent: "center",
     maxWidth: "100%",
     margin: 0,
-    padding: "0.55em 1.2em 0.6em",
+    padding: "0.35em 1.15em",
     border: 0,
     borderRadius: "2em",
     backgroundColor: "transparent",
     backgroundClip: "padding-box",
     color: "inherit",
     fontWeight: 500,
+    lineHeight: 1.2,
     textAlign: "center",
     textDecoration: "none",
     whiteSpace: "nowrap",
     userSelect: "none",
-    "& :where(svg)": { flexShrink: 0, pointerEvents: "none", width: "1rem", height: "1rem" },
+    "& :where(svg)": { flexShrink: 0, pointerEvents: "none", width: "1.25em", height: "1.25em" },
+    ...pressed({ translate: "0 1px" }),
     "&:focus-visible": { borderColor: "var(--ring)" },
     // An aria-disabled button keeps focus but is dimmed to half opacity, which
     // dims its ring too. The text color keeps that ring at 3:1 or more.
@@ -92,15 +96,21 @@ const base: Styles = mergeStyles(
       '&[aria-disabled="true"]': { color: "GrayText", borderColor: "GrayText" },
     },
   },
-  transition("color", "background-color", "opacity", "text-decoration-color"),
+  transition("color", "background-color", "opacity", "translate"),
 );
+
+// Ours: one can see through it, so it fits on everything that it can lie on.
+const red = (percent: number) => `color-mix(in oklab, var(--destructive) ${percent}%, transparent)`;
 
 // Colors that differ by scheme use light-dark(), so a data-theme ancestor picks them too.
 const variants: Record<ButtonVariant, Styles> = {
   default: {
     backgroundColor: "var(--primary)",
     color: "var(--primary-foreground)",
-    ...hovered({ opacity: 0.85 }),
+    ...hovered({
+      backgroundColor: "color-mix(in oklab, var(--primary) 82%, var(--background))",
+    }),
+    ...pressed({ opacity: 0.8 }),
     '&:where(:disabled, [aria-disabled="true"])': { cursor: "default" },
   },
   outline: {
@@ -122,48 +132,44 @@ const variants: Record<ButtonVariant, Styles> = {
     // As in shadcn, the dark border stays, and only the ring around it shows focus.
     "&:focus-visible": { borderColor: "light-dark(var(--ring), var(--input))" },
   },
-  // Ours: a small plate, as everything that one can press beside the main thing.
+  // Ours: a soft surface, as everything that one can press beside the main thing.
   secondary: {
-    backgroundColor: "var(--accent)",
-    color: "var(--secondary-foreground)",
-    boxShadow: "var(--shadow-xs)",
-    ...hovered({ color: "var(--foreground)" }),
+    backgroundColor: "var(--secondary)",
+    color: "var(--foreground)",
+    ...hovered({ backgroundColor: "var(--soft-lg)" }),
+    ...pressed({ backgroundColor: "var(--soft-xl)" }),
   },
   ghost: {
-    ...hovered({
-      backgroundColor:
-        "light-dark(var(--muted), color-mix(in oklab, var(--muted) 50%, transparent))",
-      color: "var(--foreground)",
-    }),
-    [expanded]: { backgroundColor: "var(--muted)", color: "var(--foreground)" },
+    color: "var(--secondary-foreground)",
+    ...hovered({ backgroundColor: "var(--soft-md)", color: "var(--foreground)" }),
+    ...pressed({ backgroundColor: "var(--soft-lg)" }),
+    [expanded]: { backgroundColor: "var(--soft-md)", color: "var(--foreground)" },
   },
   destructive: {
-    backgroundColor:
-      "light-dark(color-mix(in oklab, var(--destructive) 10%, transparent), color-mix(in oklab, var(--destructive) 20%, transparent))",
+    backgroundColor: red(13),
     ...destructiveText,
-    ...hovered({
-      backgroundColor:
-        "light-dark(color-mix(in oklab, var(--destructive) 20%, transparent), color-mix(in oklab, var(--destructive) 30%, transparent))",
-    }),
+    ...hovered({ backgroundColor: red(21) }),
+    ...pressed({ backgroundColor: red(28) }),
     "&:focus-visible": {
       borderColor: "color-mix(in oklab, var(--destructive) 40%, transparent)",
       outlineColor: "var(--destructive)",
     },
   },
-  // Ours: for everything that isn't the main thing to do. Its line comes under the pointer.
   link: {
-    padding: "0.55em 0.4em 0.6em",
-    color: "var(--muted-foreground)",
-    fontWeight: "inherit",
-    textDecoration: "underline transparent",
-    textUnderlineOffset: "0.25em",
-    ...hovered({ color: "var(--foreground)", textDecorationColor: "currentColor" }),
-    "@media (forced-colors: active)": { border: 0 },
+    color: "var(--primary)",
+    textUnderlineOffset: "4px",
+    ...hovered({ textDecoration: "underline" }),
   },
 };
 
 const sizes: Record<ButtonSize, Styles> = {
-  default: { gap: space(1.5) },
+  // Ours: as high as a mouse or a finger needs it.
+  default: {
+    minHeight: "2.55em",
+    gap: "0.5em",
+    "& > svg": { marginInlineStart: "-0.2em" },
+    "@media (pointer: coarse)": { minHeight: "max(44px, 2.55em)" },
+  },
   xs: mergeStyles(
     {
       ...text("xs"),
@@ -195,7 +201,13 @@ const sizes: Record<ButtonSize, Styles> = {
     { minHeight: space(9), gap: space(1.5), paddingInline: space(2.5) },
     iconPadding(2),
   ),
-  icon: { width: space(8), height: space(8), paddingInline: 0 },
+  // Ours: a circle, as high as the other buttons.
+  icon: {
+    width: "2.55em",
+    height: "2.55em",
+    padding: 0,
+    "@media (pointer: coarse)": { width: "44px", height: "44px" },
+  },
   "icon-xs": mergeStyles(
     {
       width: space(6),

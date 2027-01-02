@@ -13,6 +13,7 @@ import {
   mergeStyles,
   transition,
 } from "#remixcn/lib/styles.ts";
+import { softField } from "#remixcn/ui/input.tsx";
 
 // The same box as Input, at least 4rem tall. It grows with its text where the
 // browser supports field-sizing, and the user may resize it upward or down.
@@ -23,22 +24,17 @@ const textareaRule = css(
       width: "100%",
       minWidth: 0,
       margin: 0,
-      // Ours: as Input, and as high as its `rows` say.
-      padding: "0.55em 0.9em",
-      border: 0,
-      borderRadius: "0.8em",
-      backgroundColor: "var(--muted)",
-      boxShadow: "inset 0 0 0 1px var(--border)",
+      // Ours: as high as its `rows` say.
       lineHeight: 1.45,
       resize: "vertical",
-      "@media (forced-colors: active)": { border: "1px solid" },
       "&:focus-visible": { borderColor: "var(--ring)" },
     },
-    transition("color", "background-color", "border-color"),
+    transition("color", "background-color", "box-shadow"),
     invalidState,
     disabledField,
     { "&:disabled": { cursor: "not-allowed" } },
     fieldItem,
+    softField,
   ),
 );
 
