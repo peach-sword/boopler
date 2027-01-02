@@ -223,7 +223,7 @@ A lawyer should read it. It's only true as long as the software works as it does
 > - **What the AI does with it:** with a key from OpenAI, OpenAI doesn't train its models with it. It keeps
 >   requests for up to 30 days to detect abuse.
 > - **What stays on your computer:** the key to your calendar, in your computer's keyring. And what you've
->   talked about, in your Boopler's memory and under "Said. Done.", until you delete it or disconnect the
+>   talked about, in your Boopler's memory and under "History", until you delete it or disconnect the
 >   calendar.
 > - **What we don't do:** no advertising, no selling, and no training of AI models with your Google data.
 > - **How to end it:** disconnect your calendar on the page "Connections". Your Boopler then deletes
@@ -248,7 +248,7 @@ A lawyer should read it. It's only true as long as the software works as it does
 > - **Was die KI damit macht:** Mit einem Schlüssel von OpenAI trainiert OpenAI seine Modelle nicht damit.
 >   Anfragen bleiben dort bis zu 30 Tage gespeichert, um Missbrauch zu erkennen.
 > - **Was auf deinem Computer bleibt:** der Schlüssel zu deinem Kalender, im Schlüsselbund deines Computers.
->   Und worüber ihr geredet habt, im Gedächtnis deines Booplers und unter "Gesagt, getan.", bis du es löschst
+>   Und worüber ihr geredet habt, im Gedächtnis deines Booplers und unter "Verlauf", bis du es löschst
 >   oder den Kalender trennst.
 > - **Was wir nicht tun:** keine Werbung, kein Verkauf und kein Training von KI-Modellen mit deinen
 >   Google-Daten.
@@ -281,7 +281,7 @@ of the last point becomes this:
 
 > **Disconnect Google Calendar:** open the Boopler's page, click "Connections", then "Google Calendar" and
 > "Disconnect". The Boopler gives its key back to Google and deletes it. It also deletes everything you've
-> talked about since it first used your calendar. To delete that without disconnecting, open "Said. Done."
+> talked about since it first used your calendar. To delete that without disconnecting, open "History"
 > and click "Forget all of it".
 
 ### The video
@@ -297,7 +297,7 @@ appointments.
 5. Google Calendar next to it. Press the Boopler and ask: "What do I have tomorrow?"
 6. "Add lunch with Bo on Friday at noon to Family." It appears in the calendar "Family".
 7. "Move it to one o'clock." Then: "Cancel lunch with Bo."
-8. Stay on the sentence about forgetting for a moment, then "Disconnect". "Said. Done." is empty, and in the
+8. Stay on the sentence about forgetting for a moment, then "Disconnect". "History" is empty, and in the
    Google Account, Boopler is gone from "Third-party connections".
 
 ## What Google could object to

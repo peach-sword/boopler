@@ -80,7 +80,7 @@ export const en = {
   },
   menu: {
     label: "Boopler",
-    said: "Said. Done.",
+    said: "History",
     connections: "Connections",
     "runs-on": "Runs on",
     settings: "Settings",
@@ -219,7 +219,7 @@ export const en = {
     today: "Today",
     yesterday: "Yesterday",
     nothing: "Nothing yet. Press him and ask something.",
-    here: "Only this computer knows it.",
+    here: "What people asked, and what he did. Only this computer knows it.",
     working: "He's on it…",
     forget: "Forget all of it",
     isSure: "Forget everything?",

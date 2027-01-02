@@ -58,7 +58,7 @@ export const de: Texts = {
   },
   menu: {
     label: "Boopler",
-    said: "Gesagt, getan.",
+    said: "Verlauf",
     connections: "Verbindungen",
     "runs-on": "Läuft auf",
     settings: "Einstellungen",
@@ -186,7 +186,7 @@ export const de: Texts = {
     today: "Heute",
     yesterday: "Gestern",
     nothing: "Noch nichts. Drück ihn und frag etwas.",
-    here: "Das weiss nur dieser Computer.",
+    here: "Was ihr gefragt habt und was er getan hat. Das weiss nur dieser Computer.",
     working: "Er ist dran…",
     forget: "Alles vergessen",
     isSure: "Wirklich alles vergessen?",
